@@ -1,0 +1,264 @@
+package com.papaver.pharma.config;
+
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Properties;
+import java.util.stream.Collectors;
+
+/**
+ * Gestionnaire central de connexion MySQL (HikariCP) et d'initialisation du schéma.
+ */
+public final class DatabaseConfig {
+    private static final Logger LOG = LoggerFactory.getLogger(DatabaseConfig.class);
+    private static final Path APP_DIR = Path.of(System.getProperty("user.home"), ".papaver-pharma");
+    private static final Path OVERRIDE_CONFIG_PATH = APP_DIR.resolve("db.properties");
+
+    private static HikariDataSource dataSource;
+    private static DbSettings currentSettings;
+
+    private DatabaseConfig() {
+    }
+
+    public static class DbSettings {
+        private String host = "127.0.0.1";
+        private int port = 3306;
+        private String database = "papaver_pharma";
+        private String user = "root";
+        private String password = "";
+        private boolean autoInit = true;
+
+        public String getHost() { return host; }
+        public void setHost(String host) { this.host = host; }
+        public int getPort() { return port; }
+        public void setPort(int port) { this.port = port; }
+        public String getDatabase() { return database; }
+        public void setDatabase(String database) { this.database = database; }
+        public String getUser() { return user; }
+        public void setUser(String user) { this.user = user; }
+        public String getPassword() { return password; }
+        public void setPassword(String password) { this.password = password; }
+        public boolean isAutoInit() { return autoInit; }
+        public void setAutoInit(boolean autoInit) { this.autoInit = autoInit; }
+
+        public String toJdbcUrl() {
+            return "jdbc:mysql://" + host + ":" + port + "/" + database
+                    + "?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8"
+                    + "&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC";
+        }
+    }
+
+    public static Path getAppDir() {
+        return APP_DIR;
+    }
+
+    public static synchronized DbSettings loadSettings() {
+        if (currentSettings != null) {
+            return currentSettings;
+        }
+        Properties props = new Properties();
+        try (InputStream in = DatabaseConfig.class.getResourceAsStream("/papaver.properties")) {
+            if (in != null) {
+                props.load(in);
+            }
+        } catch (IOException e) {
+            LOG.warn("Impossible de charger papaver.properties par defaut", e);
+        }
+
+        if (Files.exists(OVERRIDE_CONFIG_PATH)) {
+            try (InputStream in = Files.newInputStream(OVERRIDE_CONFIG_PATH)) {
+                props.load(in);
+            } catch (IOException e) {
+                LOG.warn("Impossible de charger {}", OVERRIDE_CONFIG_PATH, e);
+            }
+        }
+
+        DbSettings settings = new DbSettings();
+        settings.setHost(envOrProp("PAPAVER_DB_HOST", props.getProperty("db.host", "127.0.0.1")));
+        settings.setPort(Integer.parseInt(envOrProp("PAPAVER_DB_PORT", props.getProperty("db.port", "3306"))));
+        settings.setDatabase(envOrProp("PAPAVER_DB_NAME", props.getProperty("db.name", "papaver_pharma")));
+        settings.setUser(envOrProp("PAPAVER_DB_USER", props.getProperty("db.user", "root")));
+        settings.setPassword(envOrProp("PAPAVER_DB_PASS", props.getProperty("db.password", "")));
+        settings.setAutoInit(Boolean.parseBoolean(props.getProperty("db.autoInit", "true")));
+        currentSettings = settings;
+        return settings;
+    }
+
+    public static synchronized void saveSettings(DbSettings settings) throws IOException {
+        Files.createDirectories(APP_DIR);
+        Properties props = new Properties();
+        props.setProperty("db.host", settings.getHost());
+        props.setProperty("db.port", String.valueOf(settings.getPort()));
+        props.setProperty("db.name", settings.getDatabase());
+        props.setProperty("db.user", settings.getUser());
+        props.setProperty("db.password", settings.getPassword() != null ? settings.getPassword() : "");
+        props.setProperty("db.autoInit", String.valueOf(settings.isAutoInit()));
+        try (OutputStream out = Files.newOutputStream(OVERRIDE_CONFIG_PATH)) {
+            props.store(out, "Papaver-Pharma MySQL configuration");
+        }
+        currentSettings = settings;
+        reinitializePool();
+    }
+
+    public static synchronized void reinitializePool() {
+        close();
+        getDataSource();
+    }
+
+    public static synchronized HikariDataSource getDataSource() {
+        if (dataSource == null || dataSource.isClosed()) {
+            DbSettings settings = loadSettings();
+            HikariConfig config = new HikariConfig();
+            config.setJdbcUrl(settings.toJdbcUrl());
+            config.setUsername(settings.getUser());
+            config.setPassword(settings.getPassword());
+            config.setMaximumPoolSize(10);
+            config.setMinimumIdle(2);
+            config.setConnectionTimeout(4000);
+            config.setInitializationFailTimeout(-1);
+            config.setPoolName("PapaverHikariPool");
+            dataSource = new HikariDataSource(config);
+        }
+        return dataSource;
+    }
+
+    public static Connection getConnection() throws SQLException {
+        if (AppSession.isForceOfflineMode()) {
+            throw new SQLException("Mode hors-ligne active manuellement");
+        }
+        return getDataSource().getConnection();
+    }
+
+    public static boolean isDatabaseReachable() {
+        if (AppSession.isForceOfflineMode()) {
+            return false;
+        }
+        try (Connection conn = getDataSource().getConnection();
+             Statement stmt = conn.createStatement()) {
+            stmt.execute("SELECT 1");
+            return true;
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    public static void initializeSchemaAndSeed() throws SQLException {
+        DbSettings settings = loadSettings();
+        if (!settings.isAutoInit()) {
+            return;
+        }
+        try (Connection conn = getDataSource().getConnection()) {
+            executeSqlScript(conn, "/db/schema.sql");
+            applyColumnMigrations(conn);
+            executeSqlScript(conn, "/db/seed.sql");
+            seedDefaultUsersIfEmpty(conn);
+        }
+    }
+
+    /**
+     * Ajoute les colonnes introduites apres la premiere version sur les bases deja installees
+     * (CREATE TABLE IF NOT EXISTS ne modifie pas une table existante).
+     */
+    private static void applyColumnMigrations(Connection conn) throws SQLException {
+        addColumnIfMissing(conn, "medications", "units_per_box", "INT NOT NULL DEFAULT 1");
+        addColumnIfMissing(conn, "medications", "unit_selling_price_base", "DECIMAL(14, 2) NULL");
+        addColumnIfMissing(conn, "sales", "cash_session_id", "BIGINT NULL");
+        addColumnIfMissing(conn, "sales", "insurance_claim_id", "BIGINT NULL");
+        addColumnIfMissing(conn, "sale_items", "sale_unit", "VARCHAR(10) NOT NULL DEFAULT 'BOITE'");
+        addColumnIfMissing(conn, "sale_items", "sold_quantity", "INT NULL");
+        addColumnIfMissing(conn, "sale_items", "cost_total_base", "DECIMAL(14, 2) NULL");
+    }
+
+    private static void addColumnIfMissing(Connection conn, String table, String column, String ddl) throws SQLException {
+        String check = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?";
+        try (PreparedStatement ps = conn.prepareStatement(check)) {
+            ps.setString(1, table);
+            ps.setString(2, column);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && rs.getInt(1) > 0) {
+                    return;
+                }
+            }
+        }
+        try (Statement stmt = conn.createStatement()) {
+            stmt.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + ddl);
+        }
+        LOG.info("Migration: colonne {}.{} ajoutee", table, column);
+    }
+
+    private static void seedDefaultUsersIfEmpty(Connection conn) throws SQLException {
+        try (PreparedStatement countStmt = conn.prepareStatement("SELECT COUNT(*) FROM users");
+             ResultSet rs = countStmt.executeQuery()) {
+            if (rs.next() && rs.getInt(1) > 0) {
+                return;
+            }
+        }
+        String insertSql = "INSERT INTO users (username, full_name, password_hash, role, active) VALUES (?, ?, ?, ?, 1)";
+        try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+            insertUser(ps, "admin", "Dr. Salif Konate (Admin)", "admin123", "ADMIN");
+            insertUser(ps, "pharmacien", "Dr. Mariam Traore (Pharmacien)", "pharma123", "PHARMACIEN");
+            insertUser(ps, "caissier", "Ousmane Diop (Caissier)", "caisse123", "CAISSIER");
+            insertUser(ps, "stock", "Aicha Ndiaye (Stock)", "stock123", "GESTIONNAIRE_STOCK");
+        }
+    }
+
+    private static void insertUser(PreparedStatement ps, String username, String fullName, String rawPass, String role) throws SQLException {
+        ps.setString(1, username);
+        ps.setString(2, fullName);
+        ps.setString(3, PasswordHasher.hash(rawPass));
+        ps.setString(4, role);
+        ps.executeUpdate();
+    }
+
+    private static void executeSqlScript(Connection conn, String resourcePath) throws SQLException {
+        String rawSql;
+        try (InputStream in = DatabaseConfig.class.getResourceAsStream(resourcePath)) {
+            if (in == null) {
+                throw new SQLException("Script SQL introuvable: " + resourcePath);
+            }
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                rawSql = reader.lines()
+                        .filter(line -> !line.trim().startsWith("--"))
+                        .collect(Collectors.joining("\n"));
+            }
+        } catch (IOException e) {
+            throw new SQLException("Lecture script SQL impossible: " + resourcePath, e);
+        }
+
+        for (String statementSql : rawSql.split(";")) {
+            String trimmed = statementSql.trim();
+            if (!trimmed.isEmpty()) {
+                try (Statement stmt = conn.createStatement()) {
+                    stmt.execute(trimmed);
+                }
+            }
+        }
+    }
+
+    private static String envOrProp(String envKey, String propVal) {
+        String env = System.getenv(envKey);
+        return (env != null && !env.isBlank()) ? env : propVal;
+    }
+
+    public static synchronized void close() {
+        if (dataSource != null && !dataSource.isClosed()) {
+            dataSource.close();
+            dataSource = null;
+        }
+    }
+}

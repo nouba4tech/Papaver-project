@@ -1,0 +1,14 @@
+target/
+.idea/
+.vscode/
+*.iml
+*.class
+*.log
+*.tmp
+
+# Local database data and backups
+_backup_db/
+_backup_src_*/
+
+# Local Java user data
+.papaver-pharma/
