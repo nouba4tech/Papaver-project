@@ -164,7 +164,9 @@ public final class UpdateService {
                 + "msiexec /i \"" + msi + "\" /passive /norestart INSTALLDIR=\"" + installDir + "\" /l*v \"" + log + "\"\r\n"
                 + "start \"\" \"" + exe + "\"\r\n";
         Files.writeString(script, cmd, StandardCharsets.ISO_8859_1);
-        new ProcessBuilder("cmd", "/c", "start", "\"Papaver-Pharma\"", "/min", script.toString())
+        // "start" detache le script : il continue apres la fermeture de l'application.
+        // Le premier argument entre guillemets est le titre de la fenetre (ici vide).
+        new ProcessBuilder("cmd.exe", "/c", "start", "", "/min", script.toString())
                 .directory(msi.getParent().toFile())
                 .start();
         LOG.info("Installation de la mise a jour lancee : {}", msi);
