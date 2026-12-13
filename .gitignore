@@ -12,3 +12,8 @@ _backup_src_*/
 
 # Local Java user data
 .papaver-pharma/
+
+# Contenus Maketou (hors projet pharmacie)
+images-maketou/
+relance-clients.html
+relance-make-money.md
