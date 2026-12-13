@@ -1,0 +1,84 @@
+# Publie une nouvelle version de Papaver-Pharma.
+# Declenchement : pousser une etiquette de version, par exemple
+#   git tag v1.2.0
+#   git push origin v1.2.0
+# Le workflow compile, lance les tests, construit l'installateur (EXE + MSI) et cree
+# la "Release" GitHub. Les postes installes la detectent et se mettent a jour seuls.
+name: Publier une version
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version (depuis l'etiquette)
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart("v")
+          "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Compilation et tests
+        run: mvn -B -ntp package dependency:copy-dependencies "-DincludeScope=runtime" "-DoutputDirectory=target/libs"
+
+      - name: WiX Toolset 3.14
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\wix314"
+          Invoke-WebRequest -Uri "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip" -OutFile "$env:RUNNER_TEMP\wix.zip"
+          Expand-Archive "$env:RUNNER_TEMP\wix.zip" -DestinationPath $dir
+          $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Installateurs (jpackage)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force input, dist | Out-Null
+          Copy-Item target\libs\*.jar input\
+          Copy-Item target\papaver-pharma-*.jar input\papaver-pharma.jar
+          $common = @(
+            "--name", "Papaver-Pharma", "--app-version", $env:VERSION, "--vendor", "Pharmacie Papaver",
+            "--description", "Gestion d'officine et point de vente",
+            "--input", "input", "--main-jar", "papaver-pharma.jar", "--main-class", "com.papaver.pharma.Launcher",
+            "--icon", "packaging\\papaver.ico",
+            "--java-options", "--enable-native-access=ALL-UNNAMED",
+            "--java-options", "-Dfile.encoding=UTF-8",
+            "--java-options", "-Dpapaver.version=$env:VERSION",
+            "--win-dir-chooser", "--win-menu", "--win-menu-group", "Papaver Pharma",
+            "--win-shortcut", "--win-shortcut-prompt", "--win-per-user-install",
+            "--win-upgrade-uuid", "6f1c2b7e-3d4a-4e8b-9c5f-1a2b3c4d5e6f",
+            "--dest", "dist")
+          jpackage --type exe @common
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          jpackage --type msi @common
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem dist\*.exe, dist\*.msi | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii -NoNewline
+          }
+          Get-ChildItem dist
+
+      - name: Publication GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Papaver-Pharma ${{ env.VERSION }}
+          body: |
+            Installation : telechargez **Papaver-Pharma-${{ env.VERSION }}.exe** et lancez-le.
+            Les postes deja installes se mettent a jour automatiquement au prochain demarrage.
+          files: |
+            dist/*.exe
+            dist/*.msi
+            dist/*.sha256

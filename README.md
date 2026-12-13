@@ -42,7 +42,36 @@ Plateforme Desktop de gestion d'officine pharmaceutique (inspirée de l'écosyst
 2. Lancez `run.bat` (ou `mvn javafx:run`).
 3. Si vos identifiants MySQL diffèrent de `root` / mot de passe vide, cliquez sur **Configurer MySQL...** sur l'écran de connexion (les paramètres sont sauvegardés dans `%USERPROFILE%\.papaver-pharma\db.properties`). Le schéma (`schema.sql`) et les données initiales (`seed.sql`) s'installent automatiquement au premier lancement.
 
-## Installateur Windows (.exe)
+## Publier une nouvelle version (mise à jour automatique)
+Les postes installés vérifient au démarrage (puis toutes les 6 heures) s'il existe une version plus récente sur les *Releases* GitHub de ce dépôt.
+- Si personne n'est connecté, la mise à jour se télécharge, s'installe et l'application redémarre toute seule.
+- Si une session est ouverte, un bandeau vert propose « Mettre à jour maintenant » ; sinon elle s'installe au prochain démarrage.
+
+Pour publier une version, il suffit de pousser une étiquette :
+
+```
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+Le workflow GitHub Actions `.github/workflows/release.yml` compile, lance les tests, construit `Papaver-Pharma-1.2.0.exe` (première installation) et `Papaver-Pharma-1.2.0.msi` (utilisé par la mise à jour automatique, avec son empreinte SHA-256) puis crée la Release. Le dépôt doit rester **public** pour que les postes puissent télécharger les mises à jour.
+
+## Licence : essai de 15 jours puis activation annuelle
+- À la première utilisation, Papaver-Pharma fonctionne **15 jours** en version d'essai (bandeau orange avec le nombre de jours restants).
+- Ensuite, l'écran d'activation remplace la connexion. Il affiche l'**identifiant du poste** (ex. `908H-Q9YQ-N0GP`) que le client communique au support.
+- Le code d'activation est valable **1 an** (date de fin incluse dans le code), uniquement sur ce poste. 30 jours avant la fin, un bandeau invite à renouveler.
+- Les données ne sont jamais supprimées : seule l'utilisation est bloquée jusqu'à l'activation.
+- Le support affiché sur l'écran d'activation se règle dans `src/main/resources/papaver.properties` (`support.phone`, `support.email`).
+
+### Côté admin : générer un code
+1. Lancez `license-admin.bat`.
+2. Saisissez l'identifiant du poste et le nom du client, puis **Générer le code** et **Copier le code** ; envoyez-le au client (WhatsApp, SMS, e-mail).
+3. Pour un renouvellement, l'outil propose automatiquement un an à partir de la fin de la licence en cours.
+
+Les codes sont signés avec une clé privée Ed25519 conservée **uniquement** sur le poste de l'éditeur : `%USERPROFILE%\.papaver-admin\licence-privee.key`. **Sauvegardez ce fichier** (clé USB, coffre-fort) et ne le publiez jamais : sans lui, plus aucun code ne peut être généré. L'historique des codes émis est dans `%USERPROFILE%\.papaver-admin\licences-emises.csv`.
+
+## Installateur Windows en local (.exe)
+Normalement inutile : GitHub construit l'installateur à chaque version (voir plus haut). Pour un test local :
 1. Prérequis : JDK 21+ (fournit `jpackage`) et **WiX Toolset 3.14**. Il suffit de décompresser `wix314-binaries.zip` (publié sur https://github.com/wixtoolset/wix3/releases) dans `%USERPROFILE%\tools\wix314`, ou de définir `WIX_HOME` vers ce dossier.
 2. Lancez `package.bat` (ou `package.bat 1.1.0` pour une autre version).
 3. L'installateur est généré dans `dist-build\installer\Papaver-Pharma-<version>.exe`. Java y est intégré : le poste cible n'a besoin que d'un serveur **MySQL 8+** accessible.

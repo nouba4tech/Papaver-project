@@ -1,6 +1,10 @@
 package com.papaver.pharma.ui;
 
+import com.papaver.pharma.config.AppInfo;
 import com.papaver.pharma.config.AppSession;
+import com.papaver.pharma.license.LicenseService;
+import com.papaver.pharma.update.UpdateService;
+import com.papaver.pharma.update.UpdateUi;
 import com.papaver.pharma.config.DatabaseConfig;
 import com.papaver.pharma.dao.SettingsAndCurrencyDao;
 import com.papaver.pharma.model.Currency;
@@ -17,13 +21,13 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
@@ -42,8 +46,6 @@ public class MainShell {
     private final List<Button> navButtons = new ArrayList<>();
 
     private final Label statusPill = new Label();
-    private final Button syncBtn = new Button("Synchroniser (0)");
-    private final ToggleButton offlineToggle = new ToggleButton("Passer hors-ligne");
     private final AtomicBoolean statusCheckRunning = new AtomicBoolean(false);
     private Timeline statusTimer;
     private final ComboBox<Currency> currencyQuickCombo = new ComboBox<>();
@@ -61,7 +63,16 @@ public class MainShell {
 
     private final Runnable onLogout;
 
-    public MainShell(Runnable onLogout) {
+    private final LicenseService license;
+    private final UpdateService updates;
+    private final VBox bannerArea = new VBox();
+    private final HBox licenceBanner = new HBox(12);
+    private final HBox updateBanner = new HBox(12);
+    private Timeline updateTimer;
+
+    public MainShell(Runnable onLogout, LicenseService license, UpdateService updates) {
+        this.license = license;
+        this.updates = updates;
         this.onLogout = onLogout;
         this.dashboardView = new DashboardView();
         this.posView = new PosView(this::onDataMutated);
@@ -82,7 +93,11 @@ public class MainShell {
 
         root.setLeft(sidebar);
         BorderPane centerWrapper = new BorderPane();
-        centerWrapper.setTop(topbar);
+        bannerArea.getChildren().addAll(updateBanner, licenceBanner, topbar);
+        refreshLicenceBanner();
+        updateBanner.setVisible(false);
+        updateBanner.setManaged(false);
+        centerWrapper.setTop(bannerArea);
         centerWrapper.setCenter(contentArea);
         root.setCenter(centerWrapper);
 
@@ -90,6 +105,7 @@ public class MainShell {
         switchToPos();
         refreshStatusBar();
         startStatusTimer();
+        startUpdateTimer();
         return root;
     }
 
@@ -142,6 +158,12 @@ public class MainShell {
         logoutBtn.getStyleClass().add("btn-secondary");
         logoutBtn.setMaxWidth(Double.MAX_VALUE);
         logoutBtn.setOnAction(e -> {
+            if (statusTimer != null) {
+                statusTimer.stop();
+            }
+            if (updateTimer != null) {
+                updateTimer.stop();
+            }
             AppSession.clear();
             onLogout.run();
         });
@@ -174,21 +196,16 @@ public class MainShell {
             }
         });
 
-        offlineToggle.setSelected(AppSession.isForceOfflineMode());
-        offlineToggle.setOnAction(e -> {
-            AppSession.setForceOfflineMode(offlineToggle.isSelected());
-            refreshStatusBar();
-        });
-        updateOfflineToggle();
-
-        syncBtn.setOnAction(e -> syncOfflineQueue());
-        statusPill.setTooltip(tooltip("Etat de la connexion a la base de donnees MySQL. "
-                + "Hors-ligne, les ventes restent enregistrees sur ce poste et seront envoyees plus tard."));
+        // N'apparait qu'en cas de probleme (MySQL injoignable ou ventes en attente d'envoi).
+        statusPill.setVisible(false);
+        statusPill.setManaged(false);
+        statusPill.setTooltip(tooltip("Les ventes faites pendant une coupure de la base MySQL sont gardees sur ce poste "
+                + "et envoyees automatiquement des que la connexion revient."));
 
         bar.getChildren().addAll(
                 pharmacyHeaderLabel, spacer,
                 new Label("Devise :"), currencyQuickCombo,
-                offlineToggle, syncBtn, statusPill
+                statusPill
         );
         return bar;
     }
@@ -288,24 +305,8 @@ public class MainShell {
         posView.refresh();
     }
 
-    private void syncOfflineQueue() {
-        try {
-            if (AppSession.isForceOfflineMode()) {
-                UiUtils.showError("Mode Hors-Ligne", "Desactivez d'abord le mode hors-ligne pour synchroniser avec MySQL.");
-                return;
-            }
-            int synced = offlineSyncService.syncPendingSales();
-            refreshStatusBar();
-            posView.refresh();
-            UiUtils.showInfo("Synchronisation terminee", synced + " vente(s) hors-ligne synchronisee(s) vers MySQL.");
-        } catch (Exception e) {
-            UiUtils.showError("Echec synchronisation", e.getMessage());
-        }
-    }
-
     /** Verifie MySQL et la file hors-ligne en arriere-plan pour ne jamais bloquer l'ecran. */
     private void refreshStatusBar() {
-        updateOfflineToggle();
         if (!statusCheckRunning.compareAndSet(false, true)) {
             return;
         }
@@ -315,6 +316,13 @@ public class MainShell {
             try {
                 reachable = DatabaseConfig.isDatabaseReachable();
                 pending = offlineSyncService.getPendingCount();
+                if (reachable && pending > 0) {
+                    int synced = offlineSyncService.syncPendingSales();
+                    pending = offlineSyncService.getPendingCount();
+                    if (synced > 0) {
+                        Platform.runLater(posView::refresh);
+                    }
+                }
             } catch (Exception ignored) {
                 // l'etat affiche restera "hors-ligne"
             } finally {
@@ -337,46 +345,80 @@ public class MainShell {
         statusTimer.play();
     }
 
-    private void updateOfflineToggle() {
-        boolean forced = AppSession.isForceOfflineMode();
-        offlineToggle.setSelected(forced);
-        offlineToggle.setText(forced ? "Revenir en ligne" : "Passer hors-ligne");
-        offlineToggle.getStyleClass().removeAll("btn-secondary", "btn-offline-active");
-        offlineToggle.getStyleClass().add(forced ? "btn-offline-active" : "btn-secondary");
-        offlineToggle.setTooltip(tooltip(forced
-                ? "Le mode hors-ligne est active : les ventes sont gardees sur ce poste. Cliquez pour reutiliser MySQL."
-                : "Continuer a vendre sans MySQL (coupure reseau, panne du serveur). Les ventes seront synchronisees ensuite."));
+    private void applyStatus(boolean reachable, int pending) {
+        boolean problem = !reachable || pending > 0;
+        statusPill.setVisible(problem);
+        statusPill.setManaged(problem);
+        if (!problem) {
+            return;
+        }
+        String waiting = pending > 0 ? " - " + pending + " vente" + (pending > 1 ? "s" : "") + " en attente d'envoi" : "";
+        statusPill.setText(reachable ? "\u25CF Envoi des ventes en cours" + waiting : "\u25CF Base MySQL injoignable" + waiting);
+        statusPill.getStyleClass().setAll("pill-offline");
     }
 
-    private void applyStatus(boolean reachable, int pending) {
-        boolean forced = AppSession.isForceOfflineMode();
-        syncBtn.getStyleClass().removeAll("btn-warning", "sync-ok", "sync-waiting");
-        if (pending == 0) {
-            syncBtn.setText("\u2713 Tout est synchronise");
-            syncBtn.getStyleClass().add("sync-ok");
-            syncBtn.setDisable(true);
-            syncBtn.setTooltip(tooltip("Aucune vente en attente : toutes les ventes sont enregistrees dans MySQL."));
-        } else if (reachable) {
-            syncBtn.setText("Synchroniser " + pending + " vente" + (pending > 1 ? "s" : ""));
-            syncBtn.getStyleClass().add("btn-warning");
-            syncBtn.setDisable(false);
-            syncBtn.setTooltip(tooltip(pending + " vente(s) faite(s) hors-ligne attendent d'etre envoyees dans MySQL. Cliquez pour les envoyer."));
-        } else {
-            syncBtn.setText(pending + " vente" + (pending > 1 ? "s" : "") + " en attente");
-            syncBtn.getStyleClass().add("sync-waiting");
-            syncBtn.setDisable(true);
-            syncBtn.setTooltip(tooltip(forced
-                    ? "Ces ventes seront envoyees dans MySQL des que vous reviendrez en ligne."
-                    : "MySQL est injoignable. Ces ventes seront envoyees des que la connexion reviendra."));
-        }
+    // ------------------------------------------------------------------ licence et mises a jour
 
-        if (reachable) {
-            statusPill.setText("\u25CF MySQL en ligne");
-            statusPill.getStyleClass().setAll("pill-online");
-        } else {
-            statusPill.setText(forced ? "\u25CF Hors-ligne (volontaire)" : "\u25CF MySQL injoignable");
-            statusPill.getStyleClass().setAll("pill-offline");
+    private void refreshLicenceBanner() {
+        LicenseService.Status status = license.status();
+        licenceBanner.getChildren().clear();
+        licenceBanner.getStyleClass().setAll("licence-banner");
+        licenceBanner.setAlignment(Pos.CENTER_LEFT);
+        boolean show = status.needsBanner();
+        licenceBanner.setVisible(show);
+        licenceBanner.setManaged(show);
+        if (!show) {
+            return;
         }
+        String text = status.kind() == LicenseService.Kind.TRIAL
+                ? "Version d'essai : " + status.daysLeft() + " jour" + (status.daysLeft() > 1 ? "s" : "")
+                + " restant" + (status.daysLeft() > 1 ? "s" : "") + ". Activez une licence pour continuer ensuite."
+                : "Votre licence se termine dans " + status.daysLeft() + " jour" + (status.daysLeft() > 1 ? "s" : "")
+                + ". Pensez a la renouveler.";
+        Label label = new Label(text);
+        label.getStyleClass().add("licence-banner-text");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        Button activate = new Button(status.kind() == LicenseService.Kind.TRIAL ? "Activer" : "Renouveler");
+        activate.getStyleClass().add("btn-warning");
+        activate.setOnAction(e -> ActivationView.showDialog(licenceBanner.getScene().getWindow(), license,
+                license.status(), this::refreshLicenceBanner));
+        licenceBanner.getChildren().addAll(label, spacer, activate);
+    }
+
+    /** Une nouvelle version est disponible pendant qu'une session est ouverte. */
+    public void showUpdateAvailable(UpdateService.Release release) {
+        updateBanner.getChildren().clear();
+        updateBanner.getStyleClass().setAll("update-banner");
+        updateBanner.setAlignment(Pos.CENTER_LEFT);
+        Label label = new Label("Nouvelle version " + release.version() + " disponible (version actuelle "
+                + AppInfo.version() + "). Elle s'installera au prochain demarrage.");
+        label.getStyleClass().add("update-banner-text");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        Button now = new Button("Mettre a jour maintenant");
+        now.getStyleClass().add("btn-primary");
+        now.setOnAction(e -> {
+            if (UiUtils.confirm("Mettre a jour", "L'application va se fermer quelques instants pour installer la version "
+                    + release.version() + ". Terminez d'abord la vente en cours. Continuer ?")) {
+                UpdateUi.installNow(updateBanner.getScene().getWindow(), updates, release);
+            }
+        });
+        updateBanner.getChildren().addAll(label, spacer, now);
+        updateBanner.setVisible(true);
+        updateBanner.setManaged(true);
+    }
+
+    /** Verifie les nouvelles versions toutes les 6 heures pendant la session. */
+    private void startUpdateTimer() {
+        updateTimer = new Timeline(new KeyFrame(Duration.hours(6), e -> {
+            Thread t = new Thread(() -> updates.findNewer()
+                    .ifPresent(r -> Platform.runLater(() -> showUpdateAvailable(r))), "papaver-update-check");
+            t.setDaemon(true);
+            t.start();
+        }));
+        updateTimer.setCycleCount(Timeline.INDEFINITE);
+        updateTimer.play();
     }
 
     private static Tooltip tooltip(String text) {

@@ -29,7 +29,7 @@ set "DEPS=%DEPS%;%M2%\org\slf4j\slf4j-api\2.0.13\slf4j-api-2.0.13.jar"
 set "DEPS=%DEPS%;%M2%\ch\qos\logback\logback-classic\1.4.14\logback-classic-1.4.14.jar"
 set "DEPS=%DEPS%;%M2%\ch\qos\logback\logback-core\1.4.14\logback-core-1.4.14.jar"
 
-echo [1/4] Compilation...
+echo [1/3] Compilation...
 if exist target\classes rmdir /s /q target\classes
 mkdir target\classes
 rem Liste des sources entre guillemets, en barres obliques (chemins avec espaces)
@@ -42,24 +42,21 @@ endlocal
 javac -encoding UTF-8 --release 21 -d target\classes -cp "%DEPS%" @"%TEMP%\papaver-sources.txt" || exit /b 1
 xcopy /e /i /q /y src\main\resources target\classes >nul
 
-echo [2/4] Preparation des fichiers...
+echo [2/3] Preparation des fichiers...
 if exist "%B%\input" rmdir /s /q "%B%\input"
 if exist "%B%\installer" rmdir /s /q "%B%\installer"
 mkdir "%IN%"
+rem L'outil admin des licences n'est pas livre aux clients
+if exist target\classes\com\papaver\pharma\admin rmdir /s /q target\classes\com\papaver\pharma\admin
 jar --create --file "%IN%\papaver-pharma.jar" --main-class com.papaver.pharma.Launcher -C target\classes . || exit /b 1
 for %%J in ("%DEPS:;=" "%") do copy /y %%J "%IN%\" >nul || exit /b 1
 
-echo [3/4] Icone...
-if not exist "%B%\papaver.ico" (
-  python -c "from PIL import Image; im=Image.open('src/main/resources/images/papaver-logo.jpg').convert('RGBA'); w,h=im.size; s=max(w,h); bg=Image.new('RGBA',(s,s),(255,255,255,255)); bg.paste(im,((s-w)//2,(s-h)//2)); bg.save('%B%/papaver.ico',sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])" || exit /b 1
-)
-
-echo [4/4] Installateur (jpackage + WiX)...
+echo [3/3] Installateur (jpackage + WiX)...
 jpackage --type exe --name "Papaver-Pharma" --app-version %VERSION% --vendor "Pharmacie Papaver" ^
   --description "Gestion d'officine et point de vente" ^
   --input "%IN%" --main-jar papaver-pharma.jar --main-class com.papaver.pharma.Launcher ^
-  --icon "%B%\papaver.ico" ^
-  --java-options "--enable-native-access=ALL-UNNAMED" --java-options "-Dfile.encoding=UTF-8" ^
+  --icon packaging\papaver.ico ^
+  --java-options "--enable-native-access=ALL-UNNAMED" --java-options "-Dfile.encoding=UTF-8" --java-options "-Dpapaver.version=%VERSION%" ^
   --win-dir-chooser --win-menu --win-menu-group "Papaver Pharma" --win-shortcut --win-shortcut-prompt ^
   --win-per-user-install --win-upgrade-uuid 6f1c2b7e-3d4a-4e8b-9c5f-1a2b3c4d5e6f ^
   --dest "%B%\installer" || exit /b 1

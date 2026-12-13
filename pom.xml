@@ -88,6 +88,17 @@
                 <version>3.13.0</version>
             </plugin>
             <plugin>
+                <!-- L'outil de generation des licences (admin) n'est pas livre aux clients -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.2</version>
+                <configuration>
+                    <excludes>
+                        <exclude>com/papaver/pharma/admin/**</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>

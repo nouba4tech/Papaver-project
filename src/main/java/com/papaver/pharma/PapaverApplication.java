@@ -1,8 +1,13 @@
 package com.papaver.pharma;
 
 import com.papaver.pharma.config.DatabaseConfig;
+import com.papaver.pharma.license.LicenseService;
+import com.papaver.pharma.ui.ActivationView;
 import com.papaver.pharma.ui.LoginView;
 import com.papaver.pharma.ui.MainShell;
+import com.papaver.pharma.update.UpdateService;
+import com.papaver.pharma.update.UpdateUi;
+import javafx.application.Platform;
 import javafx.application.Application;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -19,6 +24,10 @@ public class PapaverApplication extends Application {
     private static final Logger LOG = LoggerFactory.getLogger(PapaverApplication.class);
 
     private Stage primaryStage;
+    private final LicenseService license = new LicenseService();
+    private final UpdateService updates = new UpdateService();
+    /** Session ouverte (null sur l'ecran de connexion ou d'activation). */
+    private MainShell currentShell;
 
     @Override
     public void start(Stage stage) {
@@ -40,19 +49,53 @@ public class PapaverApplication extends Application {
         primaryStage.setTitle("Pharmacie Papaver — Gestion Officine & POS MySQL");
         primaryStage.setMinWidth(1120);
         primaryStage.setMinHeight(720);
-        showLogin();
+        showEntry();
         primaryStage.show();
+        checkForUpdateAsync();
+    }
+
+    /** Ecran d'activation si l'essai ou la licence est termine, sinon connexion. */
+    private void showEntry() {
+        LicenseService.Status status = license.status();
+        if (status.isBlocked()) {
+            currentShell = null;
+            setSceneRoot(ActivationView.createBlockingView(license, status, this::showEntry), 900, 650);
+        } else {
+            showLogin();
+        }
     }
 
     private void showLogin() {
+        currentShell = null;
         LoginView loginView = new LoginView(user -> showMainShell());
         setSceneRoot(loginView.createView(), 900, 650);
     }
 
     private void showMainShell() {
-        MainShell shell = new MainShell(this::showLogin);
+        if (license.status().isBlocked()) {
+            showEntry();
+            return;
+        }
+        MainShell shell = new MainShell(this::showEntry, license, updates);
+        currentShell = shell;
         setSceneRoot(shell.createView(), 1280, 820);
         primaryStage.setMaximized(true);
+    }
+
+    /**
+     * Au demarrage : si une nouvelle version existe, elle s'installe tout de suite tant que
+     * personne n'est connecte ; sinon un bandeau propose de redemarrer pour l'installer.
+     */
+    private void checkForUpdateAsync() {
+        Thread t = new Thread(() -> updates.findNewer().ifPresent(release -> Platform.runLater(() -> {
+            if (currentShell == null) {
+                UpdateUi.installNow(primaryStage, updates, release);
+            } else {
+                currentShell.showUpdateAvailable(release);
+            }
+        })), "papaver-update-check");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void setSceneRoot(Parent root, double width, double height) {
