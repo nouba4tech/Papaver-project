@@ -9,15 +9,12 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.function.DoubleConsumer;
@@ -37,17 +34,34 @@ public final class UpdateService {
     }
 
     private final ObjectMapper mapper = new ObjectMapper();
-    private HttpClient http;
 
-    /** Cree a la demande : un probleme reseau ne doit jamais empecher l'application de demarrer. */
-    private synchronized HttpClient http() {
-        if (http == null) {
-            http = HttpClient.newBuilder()
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .connectTimeout(Duration.ofSeconds(10))
-                    .build();
+    /**
+     * Connexion HTTP classique (HttpURLConnection) : contrairement a java.net.http.HttpClient,
+     * elle n'a pas besoin d'une connexion locale interne, parfois bloquee par les antivirus / pare-feu.
+     */
+    private static HttpURLConnection open(String url, int readTimeoutMs) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection();
+        c.setInstanceFollowRedirects(true);
+        c.setConnectTimeout(10_000);
+        c.setReadTimeout(readTimeoutMs);
+        c.setRequestProperty("User-Agent", "Papaver-Pharma-Updater");
+        c.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream, */*");
+        return c;
+    }
+
+    private static String readText(String url) throws IOException {
+        HttpURLConnection c = open(url, 20_000);
+        try {
+            int code = c.getResponseCode();
+            if (code != 200) {
+                throw new IOException("Reponse " + code + " pour " + url);
+            }
+            try (InputStream in = c.getInputStream()) {
+                return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+        } finally {
+            c.disconnect();
         }
-        return http;
     }
 
     /** Cherche une version plus recente que celle installee (rien en developpement). */
@@ -56,18 +70,14 @@ public final class UpdateService {
             return Optional.empty();
         }
         try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(
-                            "https://api.github.com/repos/" + AppInfo.updateRepository() + "/releases/latest"))
-                    .header("Accept", "application/vnd.github+json")
-                    .header("User-Agent", "Papaver-Pharma-Updater")
-                    .timeout(Duration.ofSeconds(15))
-                    .GET().build();
-            HttpResponse<String> resp = http().send(req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() != 200) {
-                LOG.info("Verification des mises a jour : reponse {}", resp.statusCode());
+            String body;
+            try {
+                body = readText("https://api.github.com/repos/" + AppInfo.updateRepository() + "/releases/latest");
+            } catch (IOException e) {
+                LOG.info("Verification des mises a jour : {}", e.getMessage());
                 return Optional.empty();
             }
-            JsonNode root = mapper.readTree(resp.body());
+            JsonNode root = mapper.readTree(body);
             String latest = root.path("tag_name").asText("").replaceFirst("^[vV]", "");
             if (latest.isEmpty() || compareVersions(latest, AppInfo.version()) <= 0) {
                 return Optional.empty();
@@ -104,28 +114,29 @@ public final class UpdateService {
         Files.createDirectories(dir);
         Path target = dir.resolve(release.msiName());
 
-        String expected = fetchText(release.sha256Url()).trim().split("\\s+")[0].toLowerCase();
-        HttpRequest req = HttpRequest.newBuilder(URI.create(release.msiUrl()))
-                .header("User-Agent", "Papaver-Pharma-Updater")
-                .GET().build();
-        HttpResponse<InputStream> resp = http().send(req, HttpResponse.BodyHandlers.ofInputStream());
-        if (resp.statusCode() != 200) {
-            throw new IOException("Telechargement refuse (code " + resp.statusCode() + ")");
-        }
-        long total = resp.headers().firstValueAsLong("Content-Length").orElse(release.size());
+        String expected = readText(release.sha256Url()).trim().split("\\s+")[0].toLowerCase();
+        HttpURLConnection c = open(release.msiUrl(), 60_000);
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
-        try (InputStream in = resp.body(); OutputStream out = Files.newOutputStream(target)) {
-            byte[] buf = new byte[64 * 1024];
-            long read = 0;
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
-                sha.update(buf, 0, n);
-                read += n;
-                if (total > 0) {
-                    progress.accept((double) read / total);
+        try {
+            if (c.getResponseCode() != 200) {
+                throw new IOException("Telechargement refuse (code " + c.getResponseCode() + ")");
+            }
+            long total = c.getContentLengthLong() > 0 ? c.getContentLengthLong() : release.size();
+            try (InputStream in = c.getInputStream(); OutputStream out = Files.newOutputStream(target)) {
+                byte[] buf = new byte[64 * 1024];
+                long read = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    sha.update(buf, 0, n);
+                    read += n;
+                    if (total > 0) {
+                        progress.accept((double) read / total);
+                    }
                 }
             }
+        } finally {
+            c.disconnect();
         }
         String actual = HexFormat.of().formatHex(sha.digest());
         if (!actual.equalsIgnoreCase(expected)) {
@@ -165,18 +176,6 @@ public final class UpdateService {
                 .map(Path::of)
                 .filter(p -> p.getFileName().toString().equalsIgnoreCase("Papaver-Pharma.exe"))
                 .orElse(null);
-    }
-
-    private String fetchText(String url) throws Exception {
-        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
-                .header("User-Agent", "Papaver-Pharma-Updater")
-                .timeout(Duration.ofSeconds(20))
-                .GET().build();
-        HttpResponse<String> resp = http().send(req, HttpResponse.BodyHandlers.ofString());
-        if (resp.statusCode() != 200) {
-            throw new IOException("Empreinte introuvable (code " + resp.statusCode() + ")");
-        }
-        return resp.body();
     }
 
     /** Compare deux versions "1.2.10" ; positif si a &gt; b. Les versions non numeriques valent 0. */
