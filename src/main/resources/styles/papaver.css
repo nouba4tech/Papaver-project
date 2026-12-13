@@ -350,3 +350,39 @@
 .login-link:hover {
     -fx-underline: true;
 }
+
+/* Barre du haut : mode hors-ligne et synchronisation */
+.btn-offline-active {
+    -fx-background-color: #B71C1C;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-background-radius: 7;
+    -fx-padding: 8 14 8 14;
+    -fx-cursor: hand;
+}
+
+.btn-offline-active:hover {
+    -fx-background-color: #8E1515;
+}
+
+.sync-ok, .sync-waiting {
+    -fx-font-weight: bold;
+    -fx-background-radius: 7;
+    -fx-padding: 8 14 8 14;
+}
+
+.sync-ok {
+    -fx-background-color: #E6F4EA;
+    -fx-text-fill: #1B7F3B;
+}
+
+.sync-waiting {
+    -fx-background-color: #FFF3E0;
+    -fx-text-fill: #A85F00;
+    -fx-border-color: #E08A00;
+    -fx-border-radius: 7;
+}
+
+.sync-ok:disabled, .sync-waiting:disabled {
+    -fx-opacity: 1;
+}

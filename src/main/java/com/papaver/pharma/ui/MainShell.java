@@ -6,6 +6,9 @@ import com.papaver.pharma.dao.SettingsAndCurrencyDao;
 import com.papaver.pharma.model.Currency;
 import com.papaver.pharma.model.User;
 import com.papaver.pharma.service.OfflineSyncService;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -15,6 +18,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
@@ -22,10 +26,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainShell {
     private final SettingsAndCurrencyDao settingsDao = new SettingsAndCurrencyDao();
@@ -37,7 +43,9 @@ public class MainShell {
 
     private final Label statusPill = new Label();
     private final Button syncBtn = new Button("Synchroniser (0)");
-    private final ToggleButton offlineToggle = new ToggleButton("Mode Hors-Ligne");
+    private final ToggleButton offlineToggle = new ToggleButton("Passer hors-ligne");
+    private final AtomicBoolean statusCheckRunning = new AtomicBoolean(false);
+    private Timeline statusTimer;
     private final ComboBox<Currency> currencyQuickCombo = new ComboBox<>();
     private final Label pharmacyHeaderLabel = new Label();
 
@@ -81,6 +89,7 @@ public class MainShell {
         // Ouvre directement sur le Point de Vente (POS) pour la reactivite au comptoir
         switchToPos();
         refreshStatusBar();
+        startStatusTimer();
         return root;
     }
 
@@ -165,15 +174,16 @@ public class MainShell {
             }
         });
 
-        offlineToggle.getStyleClass().add("btn-secondary");
         offlineToggle.setSelected(AppSession.isForceOfflineMode());
         offlineToggle.setOnAction(e -> {
             AppSession.setForceOfflineMode(offlineToggle.isSelected());
             refreshStatusBar();
         });
+        updateOfflineToggle();
 
-        syncBtn.getStyleClass().add("btn-warning");
         syncBtn.setOnAction(e -> syncOfflineQueue());
+        statusPill.setTooltip(tooltip("Etat de la connexion a la base de donnees MySQL. "
+                + "Hors-ligne, les ventes restent enregistrees sur ce poste et seront envoyees plus tard."));
 
         bar.getChildren().addAll(
                 pharmacyHeaderLabel, spacer,
@@ -293,17 +303,87 @@ public class MainShell {
         }
     }
 
+    /** Verifie MySQL et la file hors-ligne en arriere-plan pour ne jamais bloquer l'ecran. */
     private void refreshStatusBar() {
-        int pending = offlineSyncService.getPendingCount();
-        syncBtn.setText("Synchroniser (" + pending + ")");
-        syncBtn.setDisable(pending == 0);
+        updateOfflineToggle();
+        if (!statusCheckRunning.compareAndSet(false, true)) {
+            return;
+        }
+        Thread t = new Thread(() -> {
+            boolean reachable = false;
+            int pending = 0;
+            try {
+                reachable = DatabaseConfig.isDatabaseReachable();
+                pending = offlineSyncService.getPendingCount();
+            } catch (Exception ignored) {
+                // l'etat affiche restera "hors-ligne"
+            } finally {
+                statusCheckRunning.set(false);
+            }
+            boolean r = reachable;
+            int p = pending;
+            Platform.runLater(() -> applyStatus(r, p));
+        }, "papaver-status-check");
+        t.setDaemon(true);
+        t.start();
+    }
 
-        if (DatabaseConfig.isDatabaseReachable()) {
-            statusPill.setText("MySQL En Ligne");
+    private void startStatusTimer() {
+        if (statusTimer != null) {
+            statusTimer.stop();
+        }
+        statusTimer = new Timeline(new KeyFrame(Duration.seconds(15), e -> refreshStatusBar()));
+        statusTimer.setCycleCount(Timeline.INDEFINITE);
+        statusTimer.play();
+    }
+
+    private void updateOfflineToggle() {
+        boolean forced = AppSession.isForceOfflineMode();
+        offlineToggle.setSelected(forced);
+        offlineToggle.setText(forced ? "Revenir en ligne" : "Passer hors-ligne");
+        offlineToggle.getStyleClass().removeAll("btn-secondary", "btn-offline-active");
+        offlineToggle.getStyleClass().add(forced ? "btn-offline-active" : "btn-secondary");
+        offlineToggle.setTooltip(tooltip(forced
+                ? "Le mode hors-ligne est active : les ventes sont gardees sur ce poste. Cliquez pour reutiliser MySQL."
+                : "Continuer a vendre sans MySQL (coupure reseau, panne du serveur). Les ventes seront synchronisees ensuite."));
+    }
+
+    private void applyStatus(boolean reachable, int pending) {
+        boolean forced = AppSession.isForceOfflineMode();
+        syncBtn.getStyleClass().removeAll("btn-warning", "sync-ok", "sync-waiting");
+        if (pending == 0) {
+            syncBtn.setText("\u2713 Tout est synchronise");
+            syncBtn.getStyleClass().add("sync-ok");
+            syncBtn.setDisable(true);
+            syncBtn.setTooltip(tooltip("Aucune vente en attente : toutes les ventes sont enregistrees dans MySQL."));
+        } else if (reachable) {
+            syncBtn.setText("Synchroniser " + pending + " vente" + (pending > 1 ? "s" : ""));
+            syncBtn.getStyleClass().add("btn-warning");
+            syncBtn.setDisable(false);
+            syncBtn.setTooltip(tooltip(pending + " vente(s) faite(s) hors-ligne attendent d'etre envoyees dans MySQL. Cliquez pour les envoyer."));
+        } else {
+            syncBtn.setText(pending + " vente" + (pending > 1 ? "s" : "") + " en attente");
+            syncBtn.getStyleClass().add("sync-waiting");
+            syncBtn.setDisable(true);
+            syncBtn.setTooltip(tooltip(forced
+                    ? "Ces ventes seront envoyees dans MySQL des que vous reviendrez en ligne."
+                    : "MySQL est injoignable. Ces ventes seront envoyees des que la connexion reviendra."));
+        }
+
+        if (reachable) {
+            statusPill.setText("\u25CF MySQL en ligne");
             statusPill.getStyleClass().setAll("pill-online");
         } else {
-            statusPill.setText(AppSession.isForceOfflineMode() ? "Hors-Ligne (Simule)" : "MySQL Hors-Ligne");
+            statusPill.setText(forced ? "\u25CF Hors-ligne (volontaire)" : "\u25CF MySQL injoignable");
             statusPill.getStyleClass().setAll("pill-offline");
         }
+    }
+
+    private static Tooltip tooltip(String text) {
+        Tooltip t = new Tooltip(text);
+        t.setWrapText(true);
+        t.setMaxWidth(320);
+        t.setShowDelay(Duration.millis(300));
+        return t;
     }
 }
