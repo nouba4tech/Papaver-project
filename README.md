@@ -41,3 +41,10 @@ Plateforme Desktop de gestion d'officine pharmaceutique (inspirée de l'écosyst
 1. Assurez-vous que **MySQL Server 8+** est démarré (`127.0.0.1:3306`).
 2. Lancez `run.bat` (ou `mvn javafx:run`).
 3. Si vos identifiants MySQL diffèrent de `root` / mot de passe vide, cliquez sur **Configurer MySQL...** sur l'écran de connexion (les paramètres sont sauvegardés dans `%USERPROFILE%\.papaver-pharma\db.properties`). Le schéma (`schema.sql`) et les données initiales (`seed.sql`) s'installent automatiquement au premier lancement.
+
+## Installateur Windows (.exe)
+1. Prérequis : JDK 21+ (fournit `jpackage`) et **WiX Toolset 3.14**. Il suffit de décompresser `wix314-binaries.zip` (publié sur https://github.com/wixtoolset/wix3/releases) dans `%USERPROFILE%\tools\wix314`, ou de définir `WIX_HOME` vers ce dossier.
+2. Lancez `package.bat` (ou `package.bat 1.1.0` pour une autre version).
+3. L'installateur est généré dans `dist-build\installer\Papaver-Pharma-<version>.exe`. Java y est intégré : le poste cible n'a besoin que d'un serveur **MySQL 8+** accessible.
+
+L'installation se fait pour l'utilisateur courant (sans droits administrateur), avec un raccourci dans le menu Démarrer et, au choix, sur le Bureau. Pour une mise à jour, générez une version supérieure et installez-la par-dessus : l'ancienne est remplacée.

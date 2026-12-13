@@ -17,3 +17,6 @@ _backup_src_*/
 images-maketou/
 relance-clients.html
 relance-make-money.md
+
+# Paquets Windows generes (jpackage)
+dist-build/
