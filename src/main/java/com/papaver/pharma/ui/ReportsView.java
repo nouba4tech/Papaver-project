@@ -25,8 +25,10 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
@@ -96,9 +98,12 @@ public class ReportsView {
         printBtn.getStyleClass().add("btn-secondary");
         printBtn.setOnAction(e -> ReportOutput.printText(printBtn, "Rapport d'activite", buildReportText()));
 
-        HBox filters = new HBox(8, new Label("Du"), fromPicker, new Label("au"), toPicker, new Label("Employe"), userCombo,
+        FlowPane filters = new FlowPane(8, 8, new Label("Du"), fromPicker, new Label("au"), toPicker, new Label("Employe"), userCombo,
                 showBtn, d7, d30, month, printBtn);
         filters.setAlignment(Pos.CENTER_LEFT);
+        for (Button b : new Button[]{showBtn, d7, d30, month, printBtn}) {
+            b.setMinWidth(Region.USE_PREF_SIZE);
+        }
 
         HBox kpis = new HBox(14,
                 kpiCard("Chiffre d'affaires net", kpiRevenue, "#0097A7"),

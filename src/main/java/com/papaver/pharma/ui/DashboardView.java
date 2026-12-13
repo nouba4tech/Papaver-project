@@ -39,6 +39,7 @@ public class DashboardView {
     private final Label kpiMonthRev = new Label("-");
     private final Label kpiTodayInsurance = new Label("-");
     private final Label kpiAlerts = new Label("-");
+    private final Label kpiAlertsDetail = new Label("");
     private final VBox paymentBreakdownBox = new VBox(6);
     private final TableView<StockBatch> expiryTable = new TableView<>();
     private final TableView<Medication> lowStockTable = new TableView<>();
@@ -67,7 +68,10 @@ public class DashboardView {
         kpiGrid.add(createKpiCard("Chiffre d'affaires (Jour)", kpiTodayRev, "#0097A7"), 0, 0);
         kpiGrid.add(createKpiCard("Chiffre d'affaires (Mois)", kpiMonthRev, "#004E6A"), 1, 0);
         kpiGrid.add(createKpiCard("Tiers-Payant / Assurances (Jour)", kpiTodayInsurance, "#0284C7"), 2, 0);
-        kpiGrid.add(createKpiCard("Alertes Stock & Peremptions", kpiAlerts, "#E53935"), 3, 0);
+        VBox alertsCard = createKpiCard("Alertes Stock & Peremptions", kpiAlerts, "#E53935");
+        kpiAlertsDetail.getStyleClass().add("kpi-label");
+        alertsCard.getChildren().add(kpiAlertsDetail);
+        kpiGrid.add(alertsCard, 3, 0);
         kpiGrid.add(createKpiCard("Valeur du stock (cout d'achat)", kpiStockValue, "#0F766E"), 4, 0);
 
         VBox paymentCard = new VBox(8);
@@ -171,8 +175,8 @@ public class DashboardView {
                     + " (" + stats.getTodaySalesCount() + " ventes)");
             kpiMonthRev.setText(currencyService.formatBase(stats.getMonthRevenueBase()));
             kpiTodayInsurance.setText(currencyService.formatBase(stats.getTodayInsuranceClaimBase()));
-            kpiAlerts.setText(stats.getLowStockCount() + " stocks bas | "
-                    + stats.getExpiringSoonCount() + " <90j | "
+            kpiAlerts.setText(stats.getLowStockCount() + " stocks bas");
+            kpiAlertsDetail.setText(stats.getExpiringSoonCount() + " lots < 90 j | "
                     + stats.getExpiredWithStockCount() + " expires");
 
             paymentBreakdownBox.getChildren().clear();

@@ -135,26 +135,31 @@ public class PosView {
         TableColumn<Medication, String> nameCol = new TableColumn<>("Medicament");
         nameCol.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().getCommercialName() + (c.getValue().isRequiresPrescription() ? " [Ord.]" : "")));
+        nameCol.setPrefWidth(160);
+        nameCol.setMinWidth(120);
 
         TableColumn<Medication, String> dciCol = new TableColumn<>("DCI / Dosage");
         dciCol.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().getDci() + (c.getValue().getDosage() != null ? " " + c.getValue().getDosage() : "")));
+        dciCol.setPrefWidth(180);
+        dciCol.setMinWidth(120);
 
         TableColumn<Medication, String> stockCol = new TableColumn<>("Stock");
         stockCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getStockLabel()));
-        stockCol.setPrefWidth(115);
-        stockCol.setMinWidth(105);
+        stockCol.setPrefWidth(100);
+        stockCol.setMinWidth(85);
 
         TableColumn<Medication, String> priceCol = new TableColumn<>("Prix");
         priceCol.setCellValueFactory(c -> new SimpleStringProperty(
                 currencyService.formatBase(c.getValue().getSellingPriceBase())
                         + (c.getValue().isSellableByUnit()
                         ? " | " + currencyService.formatBase(c.getValue().effectiveUnitPriceBase()) + "/u" : "")));
-        priceCol.setPrefWidth(175);
-        priceCol.setMinWidth(150);
+        priceCol.setPrefWidth(150);
+        priceCol.setMinWidth(105);
 
         TableColumn<Medication, Void> actionCol = new TableColumn<>("Action");
         actionCol.setPrefWidth(150);
+        actionCol.setMinWidth(140);
         actionCol.setCellFactory(col -> new TableCell<>() {
             private final Button addBtn = new Button("+ Boite");
             private final Button unitBtn = new Button("+ Unite");
@@ -186,7 +191,7 @@ public class PosView {
         });
 
         catalogTable.getColumns().addAll(nameCol, dciCol, stockCol, priceCol, actionCol);
-        catalogTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        catalogTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         catalogTable.getSelectionModel().selectedItemProperty().addListener((obs, o, sel) -> showDciEquivalents(sel));
     }
 
@@ -494,7 +499,9 @@ public class PosView {
     private void recalculateTotals() {
         PricingCalculator.Breakdown b = computeCurrentBreakdown();
         subtotalLbl.setText(currencyService.formatBase(b.subtotalBase()));
-        insuranceLbl.setText("-" + currencyService.formatBase(b.insuranceCoveredBase()));
+        BigDecimal covered = b.insuranceCoveredBase();
+        insuranceLbl.setText((covered != null && covered.signum() > 0 ? "-" : "")
+                + currencyService.formatBase(covered));
         patientDueLbl.setText(currencyService.formatBase(b.patientDueBase()));
         changeLbl.setText(currencyService.formatBase(b.changeDueBase()));
     }
