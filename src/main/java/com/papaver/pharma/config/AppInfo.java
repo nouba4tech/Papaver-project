@@ -50,16 +50,14 @@ public final class AppInfo {
         if (phone.isEmpty() && email.isEmpty()) {
             return "Contactez votre fournisseur Papaver-Pharma.";
         }
-        StringBuilder sb = new StringBuilder("Support : ");
+        StringBuilder sb = new StringBuilder("Contactez le support");
         if (!phone.isEmpty()) {
-            sb.append(phone).append(" (appel / WhatsApp)");
+            sb.append(" au ").append(phone);
         }
         if (!email.isEmpty()) {
-            if (!phone.isEmpty()) {
-                sb.append(" - ");
-            }
-            sb.append(email);
+            sb.append(phone.isEmpty() ? " : " : " ou ").append(email);
         }
+        sb.append('.');
         return sb.toString();
     }
 }

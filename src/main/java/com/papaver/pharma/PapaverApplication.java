@@ -33,7 +33,7 @@ public class PapaverApplication extends Application {
     public void start(Stage stage) {
         this.primaryStage = stage;
         loadBundledFonts();
-        try (InputStream iconStream = getClass().getResourceAsStream("/images/papaver-logo.jpg")) {
+        try (InputStream iconStream = getClass().getResourceAsStream("/images/papaver-icon.png")) {
             if (iconStream != null) {
                 primaryStage.getIcons().add(new Image(iconStream));
             }
