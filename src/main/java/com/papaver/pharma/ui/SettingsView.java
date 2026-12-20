@@ -16,6 +16,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
@@ -43,12 +44,17 @@ public class SettingsView {
     private final TextField phoneF = new TextField();
     private final TextField taxIdF = new TextField();
     private final TextField footerF = new TextField();
+    private final TextField stockAlertF = new TextField();
     private final ComboBox<Currency> defaultCurrencyCombo = new ComboBox<>();
 
     private final TableView<Currency> currencyTable = new TableView<>();
     private final TableView<User> userTable = new TableView<>();
 
-    public SettingsView(Runnable onSettingsUpdatedCallback) {
+    private final BackupView backupView;
+
+    /** @param onDatabaseReplaced appele apres un import de base : il faut se reconnecter */
+    public SettingsView(Runnable onSettingsUpdatedCallback, Runnable onDatabaseReplaced) {
+        this.backupView = new BackupView(onDatabaseReplaced);
         this.onSettingsUpdatedCallback = onSettingsUpdatedCallback;
     }
 
@@ -66,7 +72,8 @@ public class SettingsView {
         tabs.getTabs().addAll(
                 new Tab("Officine & MySQL", buildPharmacyTab()),
                 new Tab("Devises & Taux", buildCurrencyTab()),
-                new Tab("Equipe & Roles", buildUsersTab())
+                new Tab("Equipe & Roles", buildUsersTab()),
+                new Tab("Sauvegarde", backupView.createView())
         );
 
         root.getChildren().addAll(title, tabs);
@@ -90,6 +97,7 @@ public class SettingsView {
         grid.addRow(3, new Label("NIF / RCCM :"), taxIdF);
         grid.addRow(4, new Label("Devise principale :"), defaultCurrencyCombo);
         grid.addRow(5, new Label("Pied de ticket :"), footerF);
+        grid.addRow(6, new Label("Alerte sonore à partir de (boîtes restantes) :"), stockAlertF);
 
         Button saveBtn = new Button("Enregistrer Parametres");
         saveBtn.getStyleClass().add("btn-primary");
@@ -128,7 +136,7 @@ public class SettingsView {
         TableColumn<Currency, String> decCol = new TableColumn<>("Decimales");
         decCol.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().getDecimalPlaces())));
 
-        currencyTable.getColumns().addAll(codeCol, nameCol, symCol, rateCol, decCol);
+        currencyTable.getColumns().setAll(codeCol, nameCol, symCol, rateCol, decCol);
         currencyTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(currencyTable, Priority.ALWAYS);
 
@@ -149,6 +157,11 @@ public class SettingsView {
         addBtn.setDisable(!isAdmin);
         addBtn.setOnAction(e -> showCreateUserDialog());
 
+        Button editBtn = new Button("Modifier");
+        editBtn.getStyleClass().add("btn-secondary");
+        editBtn.disableProperty().bind(userTable.getSelectionModel().selectedItemProperty().isNull());
+        editBtn.setOnAction(e -> showEditUserDialog(userTable.getSelectionModel().getSelectedItem()));
+
         TableColumn<User, String> uCol = new TableColumn<>("Identifiant");
         uCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getUsername()));
         TableColumn<User, String> nCol = new TableColumn<>("Nom complet");
@@ -158,11 +171,11 @@ public class SettingsView {
         TableColumn<User, String> sCol = new TableColumn<>("Statut");
         sCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().isActive() ? "Actif" : "Desactive"));
 
-        userTable.getColumns().addAll(uCol, nCol, rCol, sCol);
+        userTable.getColumns().setAll(uCol, nCol, rCol, sCol);
         userTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(userTable, Priority.ALWAYS);
 
-        card.getChildren().addAll(addBtn, userTable);
+        card.getChildren().addAll(new HBox(8, addBtn, editBtn), userTable);
         return card;
     }
 
@@ -174,6 +187,7 @@ public class SettingsView {
             s.setPhone(phoneF.getText().trim());
             s.setTaxId(taxIdF.getText().trim());
             s.setReceiptFooter(footerF.getText().trim());
+            s.setStockAlertThreshold(Math.max(0, UiUtils.parseInt(stockAlertF.getText(), s.getStockAlertThreshold())));
             if (defaultCurrencyCombo.getValue() != null) {
                 s.setDefaultCurrencyCode(defaultCurrencyCombo.getValue().getCode());
                 AppSession.setActiveCurrency(defaultCurrencyCombo.getValue());
@@ -261,6 +275,7 @@ public class SettingsView {
         grid.addRow(3, new Label("Role :"), roleBox);
         dialog.getDialogPane().setContent(grid);
 
+        dialog.getDialogPane().lookupButton(saveBtn).disableProperty().bind(passF.textProperty().isEmpty());
         dialog.setResultConverter(bt -> {
             if (bt == saveBtn) {
                 User u = new User();
@@ -288,6 +303,49 @@ public class SettingsView {
         });
     }
 
+    /** Role, activation et mot de passe. L'admin connecte ne peut pas se retirer ses propres droits. */
+    private void showEditUserDialog(User user) {
+        boolean self = AppSession.getCurrentUser().getId() == user.getId();
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Modifier " + user.getUsername());
+        ButtonType saveBtn = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, ButtonType.CANCEL);
+
+        TextField nameF = new TextField(user.getFullName());
+        ComboBox<Role> roleBox = new ComboBox<>(FXCollections.observableArrayList(Role.values()));
+        roleBox.setValue(user.getRole());
+        roleBox.setDisable(self);
+        CheckBox activeBox = new CheckBox("Compte actif");
+        activeBox.setSelected(user.isActive());
+        activeBox.setDisable(self);
+        PasswordField passF = new PasswordField();
+        passF.setPromptText("Vide = inchangé");
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(8);
+        grid.setPadding(new Insets(14));
+        grid.addRow(0, new Label("Nom complet :"), nameF);
+        grid.addRow(1, new Label("Rôle :"), roleBox);
+        grid.addRow(2, new Label("Nouveau mot de passe :"), passF);
+        grid.add(activeBox, 1, 3);
+        dialog.getDialogPane().setContent(grid);
+        dialog.getDialogPane().lookupButton(saveBtn).disableProperty().bind(nameF.textProperty().isEmpty());
+
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != saveBtn) {
+            return;
+        }
+        try {
+            userDao.updateRoleAndStatus(user.getId(), nameF.getText().trim(), roleBox.getValue(), activeBox.isSelected());
+            if (!passF.getText().isEmpty()) {
+                userDao.updatePasswordHash(user.getId(), PasswordHasher.hash(passF.getText()));
+            }
+            refresh();
+        } catch (Exception e) {
+            UiUtils.showError("Erreur utilisateur", e.getMessage());
+        }
+    }
+
     public void refresh() {
         try {
             List<Currency> currencies = settingsDao.findAllCurrencies(false);
@@ -301,6 +359,7 @@ public class SettingsView {
             phoneF.setText(s.getPhone());
             taxIdF.setText(s.getTaxId());
             footerF.setText(s.getReceiptFooter());
+            stockAlertF.setText(String.valueOf(s.getStockAlertThreshold()));
             currencies.stream()
                     .filter(c -> c.getCode().equals(s.getDefaultCurrencyCode()))
                     .findFirst()

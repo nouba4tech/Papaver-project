@@ -6,10 +6,14 @@ import com.papaver.pharma.license.LicenseService;
 import com.papaver.pharma.update.UpdateService;
 import com.papaver.pharma.update.UpdateUi;
 import com.papaver.pharma.config.DatabaseConfig;
+import com.papaver.pharma.dao.MedicationAndBatchDao;
 import com.papaver.pharma.dao.SettingsAndCurrencyDao;
 import com.papaver.pharma.model.Currency;
+import com.papaver.pharma.model.Medication;
 import com.papaver.pharma.model.User;
+import com.papaver.pharma.service.AuthService;
 import com.papaver.pharma.service.OfflineSyncService;
+import com.papaver.pharma.service.StockAlertTracker;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -34,8 +38,11 @@ import javafx.util.Duration;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 public class MainShell {
     private final SettingsAndCurrencyDao settingsDao = new SettingsAndCurrencyDao();
@@ -68,6 +75,11 @@ public class MainShell {
     private final VBox bannerArea = new VBox();
     private final HBox licenceBanner = new HBox(12);
     private final HBox updateBanner = new HBox(12);
+    private final HBox stockBanner = new HBox(12);
+    private final MedicationAndBatchDao medDao = new MedicationAndBatchDao();
+    private final StockAlertTracker stockAlerts = new StockAlertTracker();
+    private Button inventoryButton;
+    private boolean loggedOut;
     private Timeline updateTimer;
 
     public MainShell(Runnable onLogout, LicenseService license, UpdateService updates) {
@@ -80,7 +92,7 @@ public class MainShell {
         this.patientsInsuranceView = new PatientsInsuranceView();
         this.suppliersOrdersView = new SuppliersOrdersView();
         this.salesHistoryView = new SalesHistoryView();
-        this.settingsView = new SettingsView(this::onSettingsUpdated);
+        this.settingsView = new SettingsView(this::onSettingsUpdated, this::logout);
         this.cashRegisterView = new CashRegisterView(() -> posView.refresh());
         this.reportsView = new ReportsView();
     }
@@ -93,7 +105,8 @@ public class MainShell {
 
         root.setLeft(sidebar);
         BorderPane centerWrapper = new BorderPane();
-        bannerArea.getChildren().addAll(updateBanner, licenceBanner, topbar);
+        bannerArea.getChildren().addAll(stockBanner, updateBanner, licenceBanner, topbar);
+        hideStockBanner();
         refreshLicenceBanner();
         updateBanner.setVisible(false);
         updateBanner.setManaged(false);
@@ -101,8 +114,8 @@ public class MainShell {
         centerWrapper.setCenter(contentArea);
         root.setCenter(centerWrapper);
 
-        // Ouvre directement sur le Point de Vente (POS) pour la reactivite au comptoir
-        switchToPos();
+        // Premier ecran autorise : le point de vente pour ceux qui vendent, sinon le tableau de bord.
+        navButtons.get(0).fire();
         refreshStatusBar();
         startStatusTimer();
         startUpdateTimer();
@@ -133,21 +146,22 @@ public class MainShell {
         Label sub = new Label("Dr NGUEYANOUBA K. IDDO");
         sub.getStyleClass().add("brand-subtitle");
 
-        Button btnPos = navButton("Point de Vente (POS)", this::switchToPos);
-        Button btnCash = navButton("Caisse & Cloture", this::switchToCash);
-        Button btnDash = navButton("Tableau de Bord", this::switchToDashboard);
-        Button btnRep = navButton("Rapports & Analyses", this::switchToReports);
-        btnRep.setDisable(!com.papaver.pharma.service.AuthService.canManageSettings(AppSession.getCurrentUser()));
-        Button btnInv = navButton("Stocks & Inventaire", this::switchToInventory);
-        Button btnPat = navButton("Patients & Assurances", this::switchToPatients);
-        Button btnSup = navButton("Grossistes & Commandes", this::switchToSuppliers);
-        Button btnHist = navButton("Historique & Tickets", this::switchToHistory);
-        Button btnSet = navButton("Parametres & Devises", this::switchToSettings);
+        User user = AppSession.getCurrentUser();
+        boolean sells = AuthService.canSell(user);
+        VBox nav = new VBox(6);
+        addNav(nav, sells, "Point de vente", posView::createView);
+        addNav(nav, sells, "Caisse", cashRegisterView::createView);
+        addNav(nav, true, "Tableau de bord", dashboardView::createView);
+        addNav(nav, true, "Rapports", reportsView::createView);
+        inventoryButton = addNav(nav, true, "Stocks", inventoryView::createView);
+        addNav(nav, sells, "Patients et assurances", patientsInsuranceView::createView);
+        addNav(nav, AuthService.canManageInventory(user), "Grossistes et commandes", suppliersOrdersView::createView);
+        addNav(nav, sells, "Historique des ventes", salesHistoryView::createView);
+        addNav(nav, AuthService.canManageSettings(user), "Paramètres", settingsView::createView);
 
         VBox spacer = new VBox();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        User user = AppSession.getCurrentUser();
         Label userLbl = new Label(user != null ? user.getFullName() : "");
         userLbl.setStyle("-fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-font-size: 12px;");
         userLbl.setWrapText(true);
@@ -157,23 +171,26 @@ public class MainShell {
         Button logoutBtn = new Button("Deconnexion");
         logoutBtn.getStyleClass().add("btn-secondary");
         logoutBtn.setMaxWidth(Double.MAX_VALUE);
-        logoutBtn.setOnAction(e -> {
-            if (statusTimer != null) {
-                statusTimer.stop();
-            }
-            if (updateTimer != null) {
-                updateTimer.stop();
-            }
-            AppSession.clear();
-            onLogout.run();
-        });
+        logoutBtn.setOnAction(e -> logout());
 
         sidebar.getChildren().addAll(
                 logoCard, brand, sub, new Separator(),
-                btnPos, btnCash, btnDash, btnRep, btnInv, btnPat, btnSup, btnHist, btnSet,
+                nav,
                 spacer, new Separator(), userLbl, roleLbl, logoutBtn
         );
         return sidebar;
+    }
+
+    private void logout() {
+        loggedOut = true;
+        if (statusTimer != null) {
+            statusTimer.stop();
+        }
+        if (updateTimer != null) {
+            updateTimer.stop();
+        }
+        AppSession.clear();
+        onLogout.run();
     }
 
     private HBox buildTopbar() {
@@ -210,70 +227,20 @@ public class MainShell {
         return bar;
     }
 
-    private Button navButton(String text, Runnable action) {
+    /** Ajoute une entree de menu ; un ecran interdit au role connecte n'apparait pas du tout. */
+    private Button addNav(VBox nav, boolean allowed, String text, Supplier<Parent> view) {
         Button b = new Button(text);
         b.getStyleClass().add("nav-button");
         b.setOnAction(e -> {
             navButtons.forEach(nb -> nb.getStyleClass().remove("nav-button-active"));
             b.getStyleClass().add("nav-button-active");
-            action.run();
+            contentArea.getChildren().setAll(view.get());
         });
-        navButtons.add(b);
-        return b;
-    }
-
-    private void switchToPos() {
-        setActiveNav(0);
-        contentArea.getChildren().setAll(posView.createView());
-    }
-
-    private void switchToCash() {
-        setActiveNav(1);
-        contentArea.getChildren().setAll(cashRegisterView.createView());
-    }
-
-    private void switchToReports() {
-        setActiveNav(3);
-        contentArea.getChildren().setAll(reportsView.createView());
-    }
-
-    private void switchToDashboard() {
-        setActiveNav(2);
-        contentArea.getChildren().setAll(dashboardView.createView());
-    }
-
-    private void switchToInventory() {
-        setActiveNav(4);
-        contentArea.getChildren().setAll(inventoryView.createView());
-    }
-
-    private void switchToPatients() {
-        setActiveNav(5);
-        contentArea.getChildren().setAll(patientsInsuranceView.createView());
-    }
-
-    private void switchToSuppliers() {
-        setActiveNav(6);
-        contentArea.getChildren().setAll(suppliersOrdersView.createView());
-    }
-
-    private void switchToHistory() {
-        setActiveNav(7);
-        contentArea.getChildren().setAll(salesHistoryView.createView());
-    }
-
-    private void switchToSettings() {
-        setActiveNav(8);
-        contentArea.getChildren().setAll(settingsView.createView());
-    }
-
-    private void setActiveNav(int idx) {
-        for (int i = 0; i < navButtons.size(); i++) {
-            navButtons.get(i).getStyleClass().remove("nav-button-active");
-            if (i == idx) {
-                navButtons.get(i).getStyleClass().add("nav-button-active");
-            }
+        if (allowed) {
+            navButtons.add(b);
+            nav.getChildren().add(b);
         }
+        return b;
     }
 
     private void loadInitialSessionSettings() {
@@ -313,6 +280,7 @@ public class MainShell {
         Thread t = new Thread(() -> {
             boolean reachable = false;
             int pending = 0;
+            List<Medication> critical = null;
             try {
                 reachable = DatabaseConfig.isDatabaseReachable();
                 pending = offlineSyncService.getPendingCount();
@@ -323,6 +291,13 @@ public class MainShell {
                         Platform.runLater(posView::refresh);
                     }
                 }
+                if (reachable) {
+                    int threshold = AppSession.getPharmacySettings().getStockAlertThreshold();
+                    critical = medDao.searchMedications("", true).stream()
+                            .filter(m -> StockAlertTracker.isCritical(m, threshold))
+                            .sorted(Comparator.comparingInt(Medication::getAvailableStock))
+                            .toList();
+                }
             } catch (Exception ignored) {
                 // l'etat affiche restera "hors-ligne"
             } finally {
@@ -330,7 +305,20 @@ public class MainShell {
             }
             boolean r = reachable;
             int p = pending;
-            Platform.runLater(() -> applyStatus(r, p));
+            List<Medication> low = critical;
+            Platform.runLater(() -> {
+                if (loggedOut) {
+                    return;
+                }
+                applyStatus(r, p);
+                if (low != null) {
+                    applyStockAlerts(low);
+                }
+                // Essai ou licence termine en cours de session : on attend que le panier soit vide.
+                if (license.status().isBlocked() && !posView.hasCart()) {
+                    logout();
+                }
+            });
         }, "papaver-status-check");
         t.setDaemon(true);
         t.start();
@@ -355,6 +343,54 @@ public class MainShell {
         String waiting = pending > 0 ? " - " + pending + " vente" + (pending > 1 ? "s" : "") + " en attente d'envoi" : "";
         statusPill.setText(reachable ? "\u25CF Envoi des ventes en cours" + waiting : "\u25CF Base MySQL injoignable" + waiting);
         statusPill.getStyleClass().setAll("pill-offline");
+    }
+
+    // ------------------------------------------------------------------ alerte de stock faible
+
+    private void applyStockAlerts(List<Medication> critical) {
+        boolean isNew = stockAlerts.update(critical);
+        if (critical.isEmpty()) {
+            hideStockBanner();
+            return;
+        }
+        if (!isNew && !stockBanner.isVisible()) {
+            return; // deja vu par l'utilisateur
+        }
+        int shown = 4;
+        String names = critical.stream().limit(shown)
+                .map(m -> m.getCommercialName() + (m.getAvailableStock() <= 0 ? " (rupture)" : " (reste " + m.getStockLabel() + ")"))
+                .collect(Collectors.joining(", "));
+        int others = critical.size() - shown;
+        Label label = new Label("Stock faible : " + names
+                + (others > 0 ? " et " + others + " autre" + (others > 1 ? "s" : "") : ""));
+        label.getStyleClass().add("stock-banner-text");
+        label.setWrapText(true);
+        label.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(label, Priority.ALWAYS);
+        Button see = new Button("Voir les stocks");
+        see.getStyleClass().add("btn-danger");
+        see.setMinWidth(Region.USE_PREF_SIZE);
+        see.setOnAction(e -> {
+            hideStockBanner();
+            inventoryButton.fire();
+        });
+        Button close = new Button("J'ai vu");
+        close.getStyleClass().add("btn-secondary");
+        close.setMinWidth(Region.USE_PREF_SIZE);
+        close.setOnAction(e -> hideStockBanner());
+        stockBanner.getStyleClass().setAll("stock-banner");
+        stockBanner.setAlignment(Pos.CENTER_LEFT);
+        stockBanner.getChildren().setAll(label, see, close);
+        stockBanner.setVisible(true);
+        stockBanner.setManaged(true);
+        if (isNew) {
+            AlertSound.play();
+        }
+    }
+
+    private void hideStockBanner() {
+        stockBanner.setVisible(false);
+        stockBanner.setManaged(false);
     }
 
     // ------------------------------------------------------------------ licence et mises a jour

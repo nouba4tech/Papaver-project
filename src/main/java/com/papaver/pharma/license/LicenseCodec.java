@@ -11,6 +11,8 @@ import java.security.spec.X509EncodedKeySpec;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Codes d'activation signes (Ed25519).
@@ -29,6 +31,8 @@ public final class LicenseCodec {
     private static final LocalDate EPOCH = LocalDate.of(2026, 1, 1);
     private static final String ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // Crockford base32
     private static final int SIGNATURE_LENGTH = 64;
+    /** 67 octets en base32 = 108 caracteres, soit 18 groupes de 6. */
+    private static final Pattern CODE_IN_TEXT = Pattern.compile("[0-9A-Za-z]{6}(?:\\s*-\\s*[0-9A-Za-z]{6}){17}");
 
     private LicenseCodec() {
     }
@@ -78,6 +82,25 @@ public final class LicenseCodec {
                 return Optional.empty();
             }
             return Optional.of(EPOCH.plusDays(offset));
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Retrouve le code dans un message colle en entier (WhatsApp, SMS) ; sinon rend le texte tel quel. */
+    public static String extractCode(String text) {
+        if (text == null) {
+            return "";
+        }
+        Matcher m = CODE_IN_TEXT.matcher(text);
+        return m.find() ? m.group() : text;
+    }
+
+    /** Date de fin inscrite dans un code, sans verifier sa signature (affichage cote admin). */
+    public static Optional<LocalDate> expiryOf(String code) {
+        try {
+            byte[] raw = decode(normalize(code));
+            return Optional.of(EPOCH.plusDays(((raw[1] & 0xFF) << 8) | (raw[2] & 0xFF)));
         } catch (Exception e) {
             return Optional.empty();
         }

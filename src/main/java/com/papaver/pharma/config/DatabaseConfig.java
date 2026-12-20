@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -57,6 +58,10 @@ public final class DatabaseConfig {
         public void setAutoInit(boolean autoInit) { this.autoInit = autoInit; }
 
         public String toJdbcUrl() {
+            return toJdbcUrl(database);
+        }
+
+        String toJdbcUrl(String database) {
             return "jdbc:mysql://" + host + ":" + port + "/" + database
                     + "?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8"
                     + "&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC";
@@ -144,6 +149,13 @@ public final class DatabaseConfig {
         return getDataSource().getConnection();
     }
 
+    /** Connexion hors du pool, vers une base donnee du meme serveur (sauvegarde et import). */
+    public static Connection openDirect(String database) throws SQLException {
+        DbSettings settings = loadSettings();
+        return DriverManager.getConnection(settings.toJdbcUrl(database) + "&tinyInt1isBit=false",
+                settings.getUser(), settings.getPassword());
+    }
+
     public static boolean isDatabaseReachable() {
         if (AppSession.isForceOfflineMode()) {
             return false;
@@ -182,6 +194,24 @@ public final class DatabaseConfig {
         addColumnIfMissing(conn, "sale_items", "sale_unit", "VARCHAR(10) NOT NULL DEFAULT 'BOITE'");
         addColumnIfMissing(conn, "sale_items", "sold_quantity", "INT NULL");
         addColumnIfMissing(conn, "sale_items", "cost_total_base", "DECIMAL(14, 2) NULL");
+        addColumnIfMissing(conn, "pharmacy_settings", "stock_alert_threshold", "INT NOT NULL DEFAULT 5");
+        addColumnIfMissing(conn, "medications", "zone_code", "VARCHAR(4) NULL");
+        addColumnIfMissing(conn, "medications", "shelf_number", "INT NULL");
+        addConsultationRoleIfMissing(conn);
+    }
+
+    private static void addConsultationRoleIfMissing(Connection conn) throws SQLException {
+        String check = "SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'role'";
+        try (Statement stmt = conn.createStatement()) {
+            try (ResultSet rs = stmt.executeQuery(check)) {
+                if (!rs.next() || rs.getString(1).contains("'CONSULTATION'")) {
+                    return;
+                }
+            }
+            stmt.execute("ALTER TABLE users MODIFY COLUMN role "
+                    + "ENUM('ADMIN', 'PHARMACIEN', 'CAISSIER', 'GESTIONNAIRE_STOCK', 'CONSULTATION') NOT NULL");
+        }
+        LOG.info("Migration: role CONSULTATION ajoute");
     }
 
     private static void addColumnIfMissing(Connection conn, String table, String column, String ddl) throws SQLException {

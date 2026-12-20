@@ -102,6 +102,9 @@ public class PosService {
     }
 
     public CheckoutResult checkout(CheckoutRequest req) throws SQLException, IOException {
+        if (AppSession.getCurrentUser() != null && !AuthService.canSell(AppSession.getCurrentUser())) {
+            throw new SecurityException("Votre compte ne permet pas d'encaisser une vente.");
+        }
         if (req.cartLines() == null || req.cartLines().isEmpty()) {
             throw new IllegalArgumentException("Le panier est vide.");
         }

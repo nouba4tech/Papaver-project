@@ -87,7 +87,7 @@ public class CashRegisterView {
         VBox.setVgrow(tabs, Priority.ALWAYS);
         tabs.getTabs().add(new Tab("Ma caisse", buildCurrentTab()));
         tabs.getTabs().add(new Tab("Historique des clotures", buildHistoryTab()));
-        if (AuthService.canManageSettings(AppSession.getCurrentUser())) {
+        if (AuthService.canManageFinance(AppSession.getCurrentUser())) {
             tabs.getTabs().add(new Tab("Ventes par mode de paiement", buildPeriodTab()));
         }
 
@@ -585,7 +585,7 @@ public class CashRegisterView {
     public void refresh() {
         refreshCurrent();
         refreshHistory();
-        if (AuthService.canManageSettings(AppSession.getCurrentUser())) {
+        if (AuthService.canManageFinance(AppSession.getCurrentUser())) {
             refreshPeriod();
         }
     }

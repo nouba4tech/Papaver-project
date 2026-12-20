@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -67,7 +68,7 @@ public class OfflineSyncService {
         try {
             List<Medication> all = mapper.readValue(catalogCachePath.toFile(), new TypeReference<>() {
             });
-            String q = query == null ? "" : query.trim().toLowerCase();
+            String q = query == null ? "" : fold(query.trim());
             if (q.isEmpty()) {
                 return all;
             }
@@ -75,7 +76,9 @@ public class OfflineSyncService {
                     .filter(m -> containsIgnoreCase(m.getCommercialName(), q)
                             || containsIgnoreCase(m.getDci(), q)
                             || containsIgnoreCase(m.getBarcode(), q)
-                            || containsIgnoreCase(m.getCategory(), q))
+                            || containsIgnoreCase(m.getCategory(), q)
+                            || containsIgnoreCase(m.getZoneName(), q)
+                            || m.getLocationCode().equalsIgnoreCase(q))
                     .collect(Collectors.toList());
         } catch (IOException e) {
             LOG.warn("Impossible de lire le cache catalogue local", e);
@@ -173,6 +176,10 @@ public class OfflineSyncService {
     }
 
     private boolean containsIgnoreCase(String value, String needle) {
-        return value != null && value.toLowerCase().contains(needle);
+        return value != null && fold(value).contains(needle);
+    }
+
+    private static String fold(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
     }
 }

@@ -379,7 +379,7 @@ public class SaleAndAuditDao {
                         LEFT JOIN stock_batches b ON b.medication_id = m.id
                         WHERE m.active = 1
                         GROUP BY m.id
-                        HAVING avail <= min_units
+                        HAVING avail <= min_units AND COUNT(b.id) > 0
                     ) t
                     """);
                  ResultSet rs = ps.executeQuery()) {

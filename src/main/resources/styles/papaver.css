@@ -166,6 +166,9 @@
     -fx-border-color: #D5E9EC;
     -fx-border-radius: 8;
     -fx-background-radius: 8;
+    /* JavaFX choisit un texte fonce ou blanc d'apres ces couleurs : elles doivent suivre le fond clair de la selection */
+    -fx-selection-bar: #D2EFF3;
+    -fx-selection-bar-non-focused: #D2EFF3;
 }
 
 .table-view .column-header-background {
@@ -213,31 +216,6 @@
     -fx-font-size: 28px;
     -fx-font-weight: bold;
 }
-.login-tagline-sub {
-    -fx-text-fill: #CDEFF3;
-    -fx-font-size: 14px;
-}
-.login-feature-icon {
-    -fx-background-color: rgba(255, 255, 255, 0.16);
-    -fx-background-radius: 10;
-    -fx-min-width: 36;
-    -fx-min-height: 36;
-    -fx-max-width: 36;
-    -fx-max-height: 36;
-    -fx-alignment: center;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-size: 16px;
-    -fx-font-weight: bold;
-}
-.login-feature-title {
-    -fx-text-fill: #FFFFFF;
-    -fx-font-size: 14px;
-    -fx-font-weight: bold;
-}
-.login-feature-text {
-    -fx-text-fill: #B8E3E9;
-    -fx-font-size: 12px;
-}
 .login-brand-footer {
     -fx-text-fill: #9FD3DB;
     -fx-font-size: 11px;
@@ -249,10 +227,6 @@
     -fx-text-fill: #0F2933;
     -fx-font-size: 26px;
     -fx-font-weight: bold;
-}
-.login-subtitle {
-    -fx-text-fill: #64748B;
-    -fx-font-size: 13px;
 }
 .login-field-label {
     -fx-text-fill: #334155;
@@ -277,14 +251,22 @@
 }
 .login-eye {
     -fx-background-color: transparent;
-    -fx-text-fill: #0097A7;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
     -fx-cursor: hand;
     -fx-padding: 4 10 4 10;
 }
-.login-eye:hover {
-    -fx-text-fill: #004E6A;
+.login-eye-icon, .login-lock-icon {
+    -fx-fill: #7C939C;
+}
+.login-eye:hover .login-eye-icon {
+    -fx-fill: #00667F;
+}
+.login-shield-badge {
+    -fx-background-color: #E3F2F4;
+    -fx-background-radius: 14;
+    -fx-padding: 13 15 13 15;
+}
+.login-shield {
+    -fx-fill: #00809A;
 }
 .login-submit {
     -fx-background-color: linear-gradient(to right, #00809A, #0097A7);
@@ -311,26 +293,6 @@
     -fx-padding: 9 12 9 12;
     -fx-font-size: 12px;
 }
-.login-demo-title {
-    -fx-text-fill: #94A3B8;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-}
-.login-chip {
-    -fx-background-color: #EEF7F8;
-    -fx-background-radius: 16;
-    -fx-text-fill: #00667F;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-padding: 6 12 6 12;
-    -fx-cursor: hand;
-}
-.login-chip:hover {
-    -fx-background-color: #D5EEF1;
-}
-.login-status-dot-ok {
-    -fx-fill: #16A34A;
-}
 .login-status-dot-ko {
     -fx-fill: #DC2626;
 }
@@ -351,10 +313,21 @@
     -fx-underline: true;
 }
 
+/* Alerte de stock faible */
+.stock-banner {
+    -fx-background-color: #FDE8E8;
+    -fx-border-color: #C62828;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 8 18 8 18;
+}
+.stock-banner-text {
+    -fx-text-fill: #8E1B1B;
+    -fx-font-weight: bold;
+}
 
 /* Licence : ecran d'activation et bandeau */
 .activation-root {
-    -fx-background-color: linear-gradient(to bottom right, #004E6A, #0097A7);
+    -fx-background-color: #F3F9FA;
 }
 
 .activation-step {
@@ -413,4 +386,29 @@
 .update-banner-text {
     -fx-text-fill: #1B5E20;
     -fx-font-weight: bold;
+}
+
+/* Produits : image et emplacement */
+.product-name {
+    -fx-font-weight: bold;
+}
+.product-place {
+    -fx-font-size: 11px;
+    -fx-text-fill: #52737D;
+}
+.zone-badge {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-background-radius: 5;
+    -fx-padding: 3 9 3 9;
+}
+.product-card {
+    -fx-background-color: #F8FAFC;
+    -fx-background-radius: 6;
+    -fx-padding: 10;
+}
+.product-card-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #004E6A;
 }

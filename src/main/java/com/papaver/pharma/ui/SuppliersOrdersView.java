@@ -104,7 +104,7 @@ public class SuppliersOrdersView {
                         ? c.getValue().getOrderedAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
                         : "-"));
 
-        ordersTable.getColumns().addAll(numCol, supCol, statusCol, itemsCol, totalCol, dateCol);
+        ordersTable.getColumns().setAll(numCol, supCol, statusCol, itemsCol, totalCol, dateCol);
         ordersTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(ordersTable, Priority.ALWAYS);
 
@@ -145,7 +145,7 @@ public class SuppliersOrdersView {
         TableColumn<Supplier, String> termsCol = new TableColumn<>("Conditions");
         termsCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getPaymentTerms()));
 
-        suppliersTable.getColumns().addAll(codeCol, nameCol, cityCol, phoneCol, termsCol);
+        suppliersTable.getColumns().setAll(codeCol, nameCol, cityCol, phoneCol, termsCol);
         suppliersTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(suppliersTable, Priority.ALWAYS);
 
@@ -196,7 +196,7 @@ public class SuppliersOrdersView {
             lCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getBatchNumber()));
             TableColumn<PurchaseOrder.Item, String> eCol = new TableColumn<>("Peremption");
             eCol.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().getExpiryDate())));
-            itemsTable.getColumns().addAll(mCol, qCol, lCol, eCol);
+            itemsTable.getColumns().setAll(mCol, qCol, lCol, eCol);
             itemsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
             Button addLineBtn = new Button("+ Ajouter Ligne");

@@ -31,11 +31,49 @@ Plateforme Desktop de gestion d'officine pharmaceutique (inspirée de l'écosyst
 - **Rapports & Analyses** : courbe du CA, répartition par mode de paiement, marges par produit, ventes par employé ; exports Excel (CSV) et impression / PDF (imprimante « Microsoft Print to PDF »).
 - Les nouvelles tables et colonnes sont ajoutées automatiquement à une base existante au démarrage.
 
+## Images et emplacements des produits
+- Chaque produit a une image : la photo choisie dans sa fiche (**Stocks > Modifier > Choisir une photo**), sinon une boîte dessinée aux couleurs de sa zone.
+- Chaque produit a un **emplacement**, par exemple `A-03` : zone A, casier 3. La recherche accepte le nom, la DCI, la zone (« Paludisme ») ou l'emplacement.
+
+| Code | Zone | Code | Zone |
+|---|---|---|---|
+| A | Douleurs et fièvre | F | Rhume, toux et respiration |
+| B | Paludisme | G | Cœur et tension |
+| C | Parasitologie | H | Diabète et hormones |
+| D | Infectiologie | I | Peau |
+| E | Digestion | J | Enfants et vitamines |
+
+- **Stocks > Ajouter les 100 produits types** ajoute 10 produits courants par zone (`src/main/resources/catalogue/produits-types.csv`), sans stock. Les produits existants ne sont pas modifiés. Les prix sont indicatifs : à vérifier avant de vendre.
+
+## Sauvegarde, export et import
+**Paramètres > Sauvegarde** (administrateur) :
+- **.sql** : copie complète, la seule qui permet de tout restaurer.
+- **Excel (.xlsx)** et **Access (.accdb)** : pour travailler les données ailleurs, sans les mots de passe ni les photos. Ces fichiers ne peuvent pas être réimportés.
+- **Importer (.sql)** : remplace toutes les données. Le fichier est d'abord essayé dans une base provisoire, puis la base actuelle est sauvegardée dans `%USERPROFILE%\.papaver-pharma\sauvegardes`. Si l'import échoue, elle est remise en place.
+
+Ces fichiers contiennent des données de patients : conservez-les en lieu sûr.
+
 ## Comptes de démonstration
 - `admin` / `admin123` (Administrateur)
 - `pharmacien` / `pharma123` (Pharmacien)
 - `caissier` / `caisse123` (Caissier)
 - `stock` / `stock123` (Gestionnaire de Stock)
+
+Ces comptes ne sont plus affichés sur l'écran de connexion. Changez leurs mots de passe avant toute utilisation réelle (**Paramètres > Equipe & Roles > Modifier**).
+
+## Droits par rôle
+| Rôle | Peut agir sur | Peut seulement consulter |
+|---|---|---|
+| Administrateur | tout | |
+| Pharmacien | tout, sauf les paramètres et les utilisateurs | |
+| Caissier / Vendeur | vente, sa caisse, patients | tableau de bord, rapports (sans les marges), stocks, tickets |
+| Gestionnaire de stock | stocks, grossistes et commandes | tableau de bord, rapports (sans les marges) |
+| Consultation | rien | tableau de bord, rapports (sans les marges), stocks |
+
+Les écrans interdits n'apparaissent pas dans le menu.
+
+## Alerte de stock faible
+Dès qu'un produit a **5 boîtes ou moins**, un bandeau rouge s'affiche avec le son d'avertissement de Windows. Chaque produit sonne une fois, puis une seconde fois s'il tombe en rupture. Le seuil se règle dans **Paramètres > Officine**. Le « seuil de commande » de chaque fiche produit reste séparé : il sert à la liste des stocks bas du tableau de bord.
 
 ## Lancement rapide
 1. Assurez-vous que **MySQL Server 8+** est démarré (`127.0.0.1:3306`).
@@ -61,11 +99,11 @@ Le workflow GitHub Actions `.github/workflows/release.yml` compile, lance les te
 - Ensuite, l'écran d'activation remplace la connexion. Il affiche l'**identifiant du poste** (ex. `908H-Q9YQ-N0GP`) que le client communique au support.
 - Le code d'activation est valable **1 an** (date de fin incluse dans le code), uniquement sur ce poste. 30 jours avant la fin, un bandeau invite à renouveler.
 - Les données ne sont jamais supprimées : seule l'utilisation est bloquée jusqu'à l'activation.
-- Le support affiché sur l'écran d'activation se règle dans `src/main/resources/papaver.properties` (`support.phone`, `support.email`).
+- Le support affiché sur l'écran d'activation se règle dans `src/main/resources/papaver.properties` (`support.phone`, `support.email`, et `support.whatsapp` pour les boutons WhatsApp, plusieurs numéros séparés par des virgules).
 
 ### Côté admin : générer un code
 1. Lancez `license-admin.bat`.
-2. Saisissez l'identifiant du poste et le nom du client, puis **Générer le code** et **Copier le code** ; envoyez-le au client (WhatsApp, SMS, e-mail).
+2. Saisissez l'identifiant du poste et le nom du client, son numéro WhatsApp, puis **Générer le code** et **Envoyer par WhatsApp** : le message est prêt, il reste à l'envoyer. Le client peut coller le message entier dans l'écran d'activation.
 3. Pour un renouvellement, l'outil propose automatiquement un an à partir de la fin de la licence en cours.
 
 Les codes sont signés avec une clé privée Ed25519 conservée **uniquement** sur le poste de l'éditeur : `%USERPROFILE%\.papaver-admin\licence-privee.key`. **Sauvegardez ce fichier** (clé USB, coffre-fort) et ne le publiez jamais : sans lui, plus aucun code ne peut être généré. L'historique des codes émis est dans `%USERPROFILE%\.papaver-admin\licences-emises.csv`.

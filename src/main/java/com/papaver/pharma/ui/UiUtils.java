@@ -64,6 +64,15 @@ public final class UiUtils {
         dialog.showAndWait();
     }
 
+    /** Ouvre une adresse dans le navigateur par defaut. */
+    public static void openUrl(String url) {
+        try {
+            new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
+        } catch (Exception e) {
+            showError("Navigateur", "Impossible d'ouvrir le navigateur : " + e.getMessage());
+        }
+    }
+
     public static BigDecimal parseDecimal(String raw, BigDecimal fallback) {
         if (raw == null || raw.isBlank()) {
             return fallback;

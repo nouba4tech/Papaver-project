@@ -67,7 +67,7 @@ public class SettingsAndCurrencyDao {
     }
 
     public PharmacySettings getPharmacySettings() throws SQLException {
-        String sql = "SELECT id, pharmacy_name, address, phone, tax_id, default_currency_code, receipt_footer FROM pharmacy_settings WHERE id = 1";
+        String sql = "SELECT id, pharmacy_name, address, phone, tax_id, default_currency_code, receipt_footer, stock_alert_threshold FROM pharmacy_settings WHERE id = 1";
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -80,6 +80,7 @@ public class SettingsAndCurrencyDao {
                 s.setTaxId(rs.getString("tax_id"));
                 s.setDefaultCurrencyCode(rs.getString("default_currency_code"));
                 s.setReceiptFooter(rs.getString("receipt_footer"));
+                s.setStockAlertThreshold(rs.getInt("stock_alert_threshold"));
                 return s;
             }
         }
@@ -92,7 +93,7 @@ public class SettingsAndCurrencyDao {
     public void updatePharmacySettings(PharmacySettings settings) throws SQLException {
         String sql = """
                 UPDATE pharmacy_settings
-                SET pharmacy_name = ?, address = ?, phone = ?, tax_id = ?, default_currency_code = ?, receipt_footer = ?
+                SET pharmacy_name = ?, address = ?, phone = ?, tax_id = ?, default_currency_code = ?, receipt_footer = ?, stock_alert_threshold = ?
                 WHERE id = 1
                 """;
         try (Connection conn = DatabaseConfig.getConnection();
@@ -103,6 +104,7 @@ public class SettingsAndCurrencyDao {
             ps.setString(4, settings.getTaxId());
             ps.setString(5, settings.getDefaultCurrencyCode());
             ps.setString(6, settings.getReceiptFooter());
+            ps.setInt(7, settings.getStockAlertThreshold());
             ps.executeUpdate();
         }
     }

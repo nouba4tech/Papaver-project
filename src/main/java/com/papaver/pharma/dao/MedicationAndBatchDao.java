@@ -4,6 +4,7 @@ import com.papaver.pharma.config.DatabaseConfig;
 import com.papaver.pharma.model.AuthStatus;
 import com.papaver.pharma.model.Medication;
 import com.papaver.pharma.model.StockBatch;
+import com.papaver.pharma.model.StorageZone;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -21,21 +22,28 @@ import java.util.List;
 import java.util.Optional;
 
 public class MedicationAndBatchDao {
-
-    public List<Medication> searchMedications(String query, boolean activeOnly) throws SQLException {
-        String filter = query == null ? "" : query.trim();
-        String sql = """
+    private static final String SELECT_MEDICATION = """
                 SELECT m.id, m.barcode, m.commercial_name, m.dci, m.dosage, m.form,
                        m.category, m.therapeutic_class, m.requires_prescription,
                        m.purchase_price_base, m.selling_price_base, m.min_stock_threshold, m.active,
                        m.units_per_box, m.unit_selling_price_base,
                        COALESCE(SUM(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN b.quantity_remaining ELSE 0 END), 0) AS avail_stock,
                        COALESCE(SUM(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN FLOOR(b.quantity_remaining / GREATEST(m.units_per_box, 1)) ELSE 0 END), 0) AS avail_boxes,
-                       MIN(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN b.expiry_date ELSE NULL END) AS nearest_expiry
+                       MIN(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN b.expiry_date ELSE NULL END) AS nearest_expiry,
+                       m.zone_code, m.shelf_number, z.name AS zone_name, z.color AS zone_color,
+                       COUNT(b.id) AS batch_count,
+                       COALESCE((SELECT UNIX_TIMESTAMP(i.updated_at) FROM medication_images i WHERE i.medication_id = m.id), 0) AS photo_version
                 FROM medications m
                 LEFT JOIN stock_batches b ON b.medication_id = m.id
+                LEFT JOIN storage_zones z ON z.code = m.zone_code
+            """;
+
+    public List<Medication> searchMedications(String query, boolean activeOnly) throws SQLException {
+        String filter = query == null ? "" : query.trim();
+        String sql = SELECT_MEDICATION + """
                 WHERE (? = 0 OR m.active = 1)
-                  AND (? = '' OR m.commercial_name LIKE ? OR m.dci LIKE ? OR m.barcode = ? OR m.category LIKE ?)
+                  AND (? = '' OR m.commercial_name LIKE ? OR m.dci LIKE ? OR m.barcode = ? OR m.category LIKE ?
+                       OR z.name LIKE ? OR CONCAT(m.zone_code, '-', LPAD(m.shelf_number, 2, '0')) = ?)
                 GROUP BY m.id
                 ORDER BY m.commercial_name
                 """;
@@ -49,6 +57,8 @@ public class MedicationAndBatchDao {
             ps.setString(4, like);
             ps.setString(5, filter);
             ps.setString(6, like);
+            ps.setString(7, like);
+            ps.setString(8, filter);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     list.add(mapMedication(rs));
@@ -59,16 +69,7 @@ public class MedicationAndBatchDao {
     }
 
     public List<Medication> findEquivalentsByDci(String dci, long excludeMedicationId) throws SQLException {
-        String sql = """
-                SELECT m.id, m.barcode, m.commercial_name, m.dci, m.dosage, m.form,
-                       m.category, m.therapeutic_class, m.requires_prescription,
-                       m.purchase_price_base, m.selling_price_base, m.min_stock_threshold, m.active,
-                       m.units_per_box, m.unit_selling_price_base,
-                       COALESCE(SUM(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN b.quantity_remaining ELSE 0 END), 0) AS avail_stock,
-                       COALESCE(SUM(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN FLOOR(b.quantity_remaining / GREATEST(m.units_per_box, 1)) ELSE 0 END), 0) AS avail_boxes,
-                       MIN(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN b.expiry_date ELSE NULL END) AS nearest_expiry
-                FROM medications m
-                LEFT JOIN stock_batches b ON b.medication_id = m.id
+        String sql = SELECT_MEDICATION + """
                 WHERE m.active = 1 AND m.dci = ? AND m.id <> ?
                 GROUP BY m.id
                 HAVING avail_stock > 0
@@ -88,20 +89,51 @@ public class MedicationAndBatchDao {
         return list;
     }
 
+    public List<StorageZone> findZones() throws SQLException {
+        List<StorageZone> zones = new ArrayList<>();
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT code, name, color FROM storage_zones ORDER BY code");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                zones.add(new StorageZone(rs.getString(1), rs.getString(2), rs.getString(3)));
+            }
+        }
+        return zones;
+    }
+
+    public Optional<byte[]> findPhoto(long medicationId) throws SQLException {
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT image FROM medication_images WHERE medication_id = ?")) {
+            ps.setLong(1, medicationId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(rs.getBytes(1)) : Optional.empty();
+            }
+        }
+    }
+
+    public void savePhoto(long medicationId, byte[] jpeg) throws SQLException {
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "INSERT INTO medication_images (medication_id, image) VALUES (?, ?) ON DUPLICATE KEY UPDATE image = VALUES(image)")) {
+            ps.setLong(1, medicationId);
+            ps.setBytes(2, jpeg);
+            ps.executeUpdate();
+        }
+    }
+
+    public void deletePhoto(long medicationId) throws SQLException {
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement("DELETE FROM medication_images WHERE medication_id = ?")) {
+            ps.setLong(1, medicationId);
+            ps.executeUpdate();
+        }
+    }
+
     public Optional<Medication> findByBarcode(String barcode) throws SQLException {
         if (barcode == null || barcode.isBlank()) {
             return Optional.empty();
         }
-        String sql = """
-                SELECT m.id, m.barcode, m.commercial_name, m.dci, m.dosage, m.form,
-                       m.category, m.therapeutic_class, m.requires_prescription,
-                       m.purchase_price_base, m.selling_price_base, m.min_stock_threshold, m.active,
-                       m.units_per_box, m.unit_selling_price_base,
-                       COALESCE(SUM(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN b.quantity_remaining ELSE 0 END), 0) AS avail_stock,
-                       COALESCE(SUM(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN FLOOR(b.quantity_remaining / GREATEST(m.units_per_box, 1)) ELSE 0 END), 0) AS avail_boxes,
-                       MIN(CASE WHEN b.quantity_remaining > 0 AND b.expiry_date > CURDATE() THEN b.expiry_date ELSE NULL END) AS nearest_expiry
-                FROM medications m
-                LEFT JOIN stock_batches b ON b.medication_id = m.id
+        String sql = SELECT_MEDICATION + """
                 WHERE m.barcode = ? AND m.active = 1
                 GROUP BY m.id
                 """;
@@ -123,8 +155,8 @@ public class MedicationAndBatchDao {
             String sql = """
                     INSERT INTO medications (barcode, commercial_name, dci, dosage, form, category,
                         therapeutic_class, requires_prescription, purchase_price_base, selling_price_base, min_stock_threshold, active,
-                        units_per_box, unit_selling_price_base)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        units_per_box, unit_selling_price_base, zone_code, shelf_number)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """;
             try (Connection conn = DatabaseConfig.getConnection();
                  PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -142,7 +174,7 @@ public class MedicationAndBatchDao {
                     SET barcode = ?, commercial_name = ?, dci = ?, dosage = ?, form = ?, category = ?,
                         therapeutic_class = ?, requires_prescription = ?, purchase_price_base = ?,
                         selling_price_base = ?, min_stock_threshold = ?, active = ?,
-                        units_per_box = ?, unit_selling_price_base = ?
+                        units_per_box = ?, unit_selling_price_base = ?, zone_code = ?, shelf_number = ?
                     WHERE id = ?
                     """;
             try (Connection conn = DatabaseConfig.getConnection()) {
@@ -151,7 +183,7 @@ public class MedicationAndBatchDao {
                     rescaleStockIfUnitsPerBoxChanged(conn, m.getId(), m.getUnitsPerBox());
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         bindMedication(ps, m, cleanBarcode);
-                        ps.setLong(15, m.getId());
+                        ps.setLong(17, m.getId());
                         ps.executeUpdate();
                     }
                     conn.commit();
@@ -266,6 +298,8 @@ public class MedicationAndBatchDao {
         } else {
             ps.setNull(14, Types.DECIMAL);
         }
+        ps.setString(15, m.getZoneCode());
+        ps.setObject(16, m.getShelfNumber(), Types.INTEGER);
     }
 
     /**
@@ -338,6 +372,12 @@ public class MedicationAndBatchDao {
         m.setAvailableBoxes(rs.getInt("avail_boxes"));
         Date expiry = rs.getDate("nearest_expiry");
         m.setNearestExpiry(expiry != null ? expiry.toLocalDate() : null);
+        m.setZoneCode(rs.getString("zone_code"));
+        m.setShelfNumber(rs.getObject("shelf_number", Integer.class));
+        m.setZoneName(rs.getString("zone_name"));
+        m.setZoneColor(rs.getString("zone_color"));
+        m.setPhotoVersion(rs.getLong("photo_version"));
+        m.setEverStocked(rs.getInt("batch_count") > 0);
         return m;
     }
 

@@ -113,7 +113,7 @@ public class PatientsInsuranceView {
         TableColumn<Patient, String> covCol = new TableColumn<>("Couverture");
         covCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEffectiveCoveragePercent() + " %"));
 
-        patientTable.getColumns().addAll(nameCol, phoneCol, insCol, polCol, covCol);
+        patientTable.getColumns().setAll(nameCol, phoneCol, insCol, polCol, covCol);
         patientTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(patientTable, Priority.ALWAYS);
 
@@ -129,9 +129,12 @@ public class PatientsInsuranceView {
         Button addBtn = new Button("+ Nouvelle Assurance");
         addBtn.getStyleClass().add("btn-primary");
         addBtn.setOnAction(e -> showInsuranceDialog(null));
+        boolean canEdit = AuthService.canManageFinance(AppSession.getCurrentUser());
+        addBtn.setDisable(!canEdit);
 
         Button editBtn = new Button("Modifier");
         editBtn.getStyleClass().add("btn-secondary");
+        editBtn.setDisable(!canEdit);
         editBtn.setOnAction(e -> {
             InsuranceProvider sel = insuranceTable.getSelectionModel().getSelectedItem();
             if (sel != null) showInsuranceDialog(sel);
@@ -148,7 +151,7 @@ public class PatientsInsuranceView {
         TableColumn<InsuranceProvider, String> phoneCol = new TableColumn<>("Telephone");
         phoneCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getPhone()));
 
-        insuranceTable.getColumns().addAll(codeCol, nameCol, covCol, phoneCol);
+        insuranceTable.getColumns().setAll(codeCol, nameCol, covCol, phoneCol);
         insuranceTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(insuranceTable, Priority.ALWAYS);
 
@@ -286,7 +289,7 @@ public class PatientsInsuranceView {
     private ScrollPane buildBillingTab() {
         VBox box = new VBox(12);
         box.setPadding(new Insets(12));
-        boolean canBill = AuthService.canManageSettings(AppSession.getCurrentUser());
+        boolean canBill = AuthService.canManageFinance(AppSession.getCurrentUser());
 
         // --- Soldes par organisme
         TableColumn<InsuranceClaimDao.Balance, String> bName = new TableColumn<>("Organisme");

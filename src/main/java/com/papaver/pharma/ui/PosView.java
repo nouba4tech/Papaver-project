@@ -67,6 +67,7 @@ public class PosView {
     private final Runnable onSaleCompletedCallback;
     private final Label cashStatusLabel = new Label();
     private final Button openCashBtn = new Button("Ouvrir la caisse");
+    private final VBox productCard = new VBox();
 
     public PosView(Runnable onSaleCompletedCallback) {
         this.onSaleCompletedCallback = onSaleCompletedCallback;
@@ -109,7 +110,7 @@ public class PosView {
         box.getStyleClass().add("card");
 
         HBox searchBar = new HBox(8);
-        searchField.setPromptText("Scanner code-barres ou rechercher (Nom commercial, DCI, Categorie)...");
+        searchField.setPromptText("Scanner ou rechercher : nom, DCI, zone (Paludisme), emplacement (A-03)...");
         HBox.setHgrow(searchField, Priority.ALWAYS);
         searchField.textProperty().addListener((obs, o, n) -> refreshCatalog(n));
         searchField.setOnAction(e -> handleBarcodeOrQuickAdd());
@@ -123,20 +124,18 @@ public class PosView {
         VBox.setVgrow(catalogTable, Priority.ALWAYS);
 
         VBox eqBox = new VBox(6);
-        eqBox.setStyle("-fx-background-color: #F8FAFC; -fx-padding: 8; -fx-background-radius: 6;");
+        eqBox.getStyleClass().add("product-card");
         equivalentsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #475569;");
-        eqBox.getChildren().addAll(equivalentsLabel, equivalentsButtons);
+        eqBox.getChildren().addAll(productCard, equivalentsLabel, equivalentsButtons);
 
         box.getChildren().addAll(searchBar, catalogTable, eqBox);
         return box;
     }
 
     private void setupCatalogTable() {
-        TableColumn<Medication, String> nameCol = new TableColumn<>("Medicament");
-        nameCol.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().getCommercialName() + (c.getValue().isRequiresPrescription() ? " [Ord.]" : "")));
-        nameCol.setPrefWidth(160);
-        nameCol.setMinWidth(120);
+        TableColumn<Medication, Medication> nameCol = ProductImages.productColumn("Medicament");
+        nameCol.setPrefWidth(250);
+        nameCol.setMinWidth(200);
 
         TableColumn<Medication, String> dciCol = new TableColumn<>("DCI / Dosage");
         dciCol.setCellValueFactory(c -> new SimpleStringProperty(
@@ -190,7 +189,7 @@ public class PosView {
             }
         });
 
-        catalogTable.getColumns().addAll(nameCol, dciCol, stockCol, priceCol, actionCol);
+        catalogTable.getColumns().setAll(nameCol, dciCol, stockCol, priceCol, actionCol);
         catalogTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         catalogTable.getSelectionModel().selectedItemProperty().addListener((obs, o, sel) -> showDciEquivalents(sel));
     }
@@ -366,7 +365,7 @@ public class PosView {
             }
         });
 
-        cartTable.getColumns().addAll(nameCol, qtyCol, totalCol, ctrlCol);
+        cartTable.getColumns().setAll(nameCol, qtyCol, totalCol, ctrlCol);
         cartTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
@@ -436,6 +435,7 @@ public class PosView {
 
     private void showDciEquivalents(Medication selected) {
         equivalentsButtons.getChildren().clear();
+        productCard.getChildren().setAll(selected == null ? List.of() : List.of(ProductImages.card(selected, currencyService)));
         if (selected == null) {
             equivalentsLabel.setText("Selectionnez un medicament pour voir les equivalents meme DCI.");
             return;
@@ -569,6 +569,11 @@ public class PosView {
     private void refreshCatalog(String query) {
         List<Medication> meds = posService.searchCatalogWithOfflineFallback(query);
         catalogTable.setItems(FXCollections.observableArrayList(meds));
+        // Une recherche montre tout de suite la fiche du premier produit trouve, en stock si possible
+        if (query != null && !query.isBlank() && !meds.isEmpty()) {
+            catalogTable.getSelectionModel().select(
+                    meds.stream().filter(m -> m.getAvailableStock() > 0).findFirst().orElse(meds.get(0)));
+        }
     }
 
     private void refreshCashStatus() {
@@ -596,6 +601,11 @@ public class PosView {
             openCashBtn.setVisible(false);
             openCashBtn.setManaged(false);
         }
+    }
+
+    /** Une vente est-elle en cours de saisie ? */
+    public boolean hasCart() {
+        return !cartLines.isEmpty();
     }
 
     public void refresh() {

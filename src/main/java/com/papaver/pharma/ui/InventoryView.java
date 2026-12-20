@@ -7,9 +7,11 @@ import com.papaver.pharma.dao.SupplierAndOrderDao;
 import com.papaver.pharma.model.AuthStatus;
 import com.papaver.pharma.model.Medication;
 import com.papaver.pharma.model.StockBatch;
+import com.papaver.pharma.model.StorageZone;
 import com.papaver.pharma.model.Supplier;
 import com.papaver.pharma.service.AuthService;
 import com.papaver.pharma.service.CurrencyService;
+import com.papaver.pharma.service.StarterCatalog;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.scene.control.TableCell;
@@ -30,11 +32,17 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 
+import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -51,6 +59,8 @@ public class InventoryView {
 
     private final TextField medSearchField = new TextField();
     private final TableView<Medication> medTable = new TableView<>();
+    private static final StorageZone ALL_ZONES = new StorageZone("", "Toutes les zones", "");
+    private final ComboBox<StorageZone> zoneFilter = new ComboBox<>();
 
     private final ComboBox<String> batchFilterCombo = new ComboBox<>(
             FXCollections.observableArrayList("Tous les lots actifs", "Peremption < 90 jours", "Expires", "Inclure lots vides"));
@@ -99,10 +109,13 @@ public class InventoryView {
 
         tabs.getTabs().addAll(
                 new Tab("Catalogue Medicaments", buildMedicationsTab()),
-                new Tab("Lots, Peremptions & Authenticite", buildBatchesTab()),
-                new Tab("Inventaire physique", buildCountTab()),
-                new Tab("Historique des ajustements", buildAdjustmentsTab())
+                new Tab("Lots, Peremptions & Authenticite", buildBatchesTab())
         );
+        if (AuthService.canManageInventory(AppSession.getCurrentUser())) {
+            tabs.getTabs().addAll(
+                    new Tab("Inventaire physique", buildCountTab()),
+                    new Tab("Historique des ajustements", buildAdjustmentsTab()));
+        }
 
         root.getChildren().addAll(title, tabs);
         refresh();
@@ -135,12 +148,32 @@ public class InventoryView {
             }
         });
 
-        HBox bar = new HBox(8, medSearchField, addBtn, editBtn);
+        zoneFilter.setPrefWidth(230);
+        zoneFilter.setPromptText("Toutes les zones");
+        zoneFilter.setOnAction(e -> refreshMedications());
+        try {
+            zoneFilter.getItems().setAll(medDao.findZones());
+            zoneFilter.getItems().add(0, ALL_ZONES);
+        } catch (Exception ignored) {
+        }
+
+        Button starterBtn = new Button("Ajouter les 100 produits types");
+        starterBtn.getStyleClass().add("btn-secondary");
+        starterBtn.setOnAction(e -> installStarterCatalog());
+        boolean offerStarter = canEdit && !StarterCatalog.isInstalled();
+        starterBtn.setVisible(offerStarter);
+        starterBtn.setManaged(offerStarter);
+
+        HBox bar = new HBox(8, medSearchField, zoneFilter, addBtn, editBtn, starterBtn);
+        for (Button b : List.of(addBtn, editBtn, starterBtn)) {
+            b.setMinWidth(Region.USE_PREF_SIZE);
+        }
 
         TableColumn<Medication, String> codeCol = new TableColumn<>("Code-barres");
         codeCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getBarcode()));
-        TableColumn<Medication, String> nameCol = new TableColumn<>("Nom commercial");
-        nameCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCommercialName()));
+        TableColumn<Medication, Medication> nameCol = ProductImages.productColumn("Produit et emplacement");
+        nameCol.setPrefWidth(260);
+        nameCol.setMinWidth(220);
         TableColumn<Medication, String> dciCol = new TableColumn<>("DCI");
         dciCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getDci()));
         TableColumn<Medication, String> formCol = new TableColumn<>("Forme / Dosage");
@@ -160,7 +193,7 @@ public class InventoryView {
         expCol.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().getNearestExpiry() != null ? c.getValue().getNearestExpiry().toString() : "-"));
 
-        medTable.getColumns().addAll(codeCol, nameCol, dciCol, formCol, condCol, stockCol, priceCol, expCol);
+        medTable.getColumns().setAll(nameCol, codeCol, dciCol, formCol, condCol, stockCol, priceCol, expCol);
         medTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(medTable, Priority.ALWAYS);
 
@@ -221,12 +254,26 @@ public class InventoryView {
                         + (c.getValue().getAuthVerificationCode() != null
                         ? " (" + c.getValue().getAuthVerificationCode() + ")" : "")));
 
-        batchTable.getColumns().addAll(medCol, lotCol, supCol, expCol, qtyCol, authCol);
+        batchTable.getColumns().setAll(medCol, lotCol, supCol, expCol, qtyCol, authCol);
         batchTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(batchTable, Priority.ALWAYS);
 
         box.getChildren().addAll(bar, stockValueLabel, batchTable);
         return box;
+    }
+
+    private void installStarterCatalog() {
+        if (!UiUtils.confirm("Produits types", "Ajouter au catalogue 10 produits courants pour chacune des 10 zones ?\n"
+                + "Vos produits existants sont conservés. Les prix sont indicatifs : vérifiez-les avant de vendre.")) {
+            return;
+        }
+        try {
+            int added = StarterCatalog.install();
+            UiUtils.showInfo("Produits types", added + " produits ajoutés au catalogue.");
+            refresh();
+        } catch (Exception e) {
+            UiUtils.showError("Produits types", e.getMessage());
+        }
     }
 
     private void showMedicationDialog(Medication existing) {
@@ -267,14 +314,57 @@ public class InventoryView {
         grid.addRow(5, new Label("Categorie :"), catF);
         grid.addRow(6, new Label("Prix Achat (base) :"), buyF);
         grid.addRow(7, new Label("Prix Vente (base) :"), sellF);
-        grid.addRow(8, new Label("Seuil Stock Min (boites) :"), minF);
+        grid.addRow(8, new Label("Seuil de commande (boites) :"), minF);
         grid.addRow(9, new Label("Unites par boite :"), upbF);
         grid.addRow(10, new Label("Prix vente a l'unite :"), unitPriceF);
         Label upbHint = new Label("Ex. 30 comprimes par boite : permet la vente a l'unite (deconditionnement).");
         upbHint.setStyle("-fx-text-fill: #64748B; -fx-font-size: 11px;");
         grid.add(upbHint, 1, 11);
         grid.add(rxBox, 1, 12);
-        dialog.getDialogPane().setContent(grid);
+        ComboBox<StorageZone> zoneBox = new ComboBox<>();
+        TextField shelfF = new TextField(existing != null && existing.getShelfNumber() != null ? String.valueOf(existing.getShelfNumber()) : "");
+        shelfF.setPromptText("Casier");
+        shelfF.setPrefWidth(80);
+        try {
+            zoneBox.getItems().setAll(medDao.findZones());
+        } catch (Exception e) {
+            UiUtils.showError("Emplacements", e.getMessage());
+            return;
+        }
+        zoneBox.getItems().stream().filter(z -> existing != null && z.code().equals(existing.getZoneCode())).findFirst().ifPresent(zoneBox::setValue);
+        grid.addRow(13, new Label("Emplacement :"), new HBox(8, zoneBox, shelfF));
+
+        // Photo : null = inchangee ; tableau vide = supprimee
+        byte[][] photo = new byte[1][];
+        ImageView preview = new ImageView(existing != null ? ProductImages.of(existing) : null);
+        preview.setFitWidth(240);
+        preview.setPreserveRatio(true);
+        Button choosePhoto = new Button("Choisir une photo");
+        choosePhoto.getStyleClass().add("btn-primary");
+        choosePhoto.setOnAction(e -> {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle("Photo du produit");
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images", "*.jpg", "*.jpeg", "*.png", "*.bmp", "*.gif"));
+            File file = chooser.showOpenDialog(dialog.getDialogPane().getScene().getWindow());
+            if (file != null) {
+                try {
+                    photo[0] = ProductImages.toJpeg(file);
+                    preview.setImage(new Image(new ByteArrayInputStream(photo[0])));
+                } catch (Exception ex) {
+                    UiUtils.showError("Photo illisible", ex.getMessage());
+                }
+            }
+        });
+        Button removePhoto = new Button("Retirer la photo");
+        removePhoto.getStyleClass().add("btn-secondary");
+        removePhoto.setOnAction(e -> {
+            photo[0] = new byte[0];
+            preview.setImage(existing != null ? ProductImages.drawn(existing) : null);
+        });
+        VBox photoBox = new VBox(10, preview, choosePhoto, removePhoto);
+        photoBox.setPadding(new Insets(14));
+        photoBox.setMinWidth(270);
+        dialog.getDialogPane().setContent(new HBox(photoBox, grid));
 
         dialog.setResultConverter(bt -> {
             if (bt == saveBtn) {
@@ -292,6 +382,9 @@ public class InventoryView {
                 m.setUnitSellingPriceBase(unitPriceF.getText().isBlank() ? null
                         : UiUtils.parseDecimal(unitPriceF.getText(), null));
                 m.setRequiresPrescription(rxBox.isSelected());
+                m.setZoneCode(zoneBox.getValue() != null ? zoneBox.getValue().code() : null);
+                int shelf = UiUtils.parseInt(shelfF.getText(), 0);
+                m.setShelfNumber(zoneBox.getValue() != null && shelf > 0 ? shelf : null);
                 m.setActive(true);
                 return m;
             }
@@ -306,6 +399,14 @@ public class InventoryView {
             }
             try {
                 medDao.saveMedication(m);
+                if (photo[0] != null) {
+                    if (photo[0].length == 0) {
+                        medDao.deletePhoto(m.getId());
+                    } else {
+                        medDao.savePhoto(m.getId(), photo[0]);
+                    }
+                    ProductImages.forget(m.getId());
+                }
                 auditDao.recordAuditLog(
                         AppSession.getCurrentUser().getId(),
                         AppSession.getCurrentUser().getUsername(),
@@ -434,8 +535,12 @@ public class InventoryView {
 
     private void refreshMedications() {
         try {
+            StorageZone zone = zoneFilter.getValue();
+            boolean all = zone == null || zone.code().isEmpty();
             medTable.setItems(FXCollections.observableArrayList(
-                    medDao.searchMedications(medSearchField.getText(), false)));
+                    medDao.searchMedications(medSearchField.getText(), false).stream()
+                            .filter(m -> all || zone.code().equals(m.getZoneCode()))
+                            .toList()));
         } catch (Exception ignored) {
         }
     }

@@ -1,6 +1,7 @@
 package com.papaver.pharma.ui;
 
 import com.papaver.pharma.config.AppInfo;
+import com.papaver.pharma.license.LicenseCodec;
 import com.papaver.pharma.license.LicenseService;
 import com.papaver.pharma.license.LicenseService.Status;
 import javafx.geometry.Insets;
@@ -20,6 +21,8 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
@@ -72,7 +75,7 @@ public final class ActivationView {
         message.setWrapText(true);
         message.setMinHeight(Region.USE_PREF_SIZE);
 
-        Label step1 = new Label("1. Communiquez cet identifiant au support :");
+        Label step1 = new Label("1. Envoyez cet identifiant pour recevoir votre code :");
         step1.getStyleClass().add("activation-step");
         Label machine = new Label(license.machineId());
         machine.getStyleClass().add("activation-machine-id");
@@ -85,13 +88,23 @@ public final class ActivationView {
             copy.setText("Copie !");
         });
         HBox machineRow = new HBox(12, machine, copy);
+        HBox whatsappRow = new HBox(10);
+        for (String number : AppInfo.supportWhatsapp()) {
+            Button whatsapp = new Button("WhatsApp " + number);
+            whatsapp.getStyleClass().add("btn-primary");
+            whatsapp.setOnAction(e -> UiUtils.openUrl("https://wa.me/" + number.replaceAll("\\D", "") + "?text="
+                    + URLEncoder.encode("Bonjour, je souhaite activer Papaver-Pharma pour 1 an.\n"
+                    + "Identifiant du poste : " + license.machineId(), StandardCharsets.UTF_8).replace("+", "%20")));
+            whatsappRow.getChildren().add(whatsapp);
+        }
+        whatsappRow.setManaged(!whatsappRow.getChildren().isEmpty());
         machineRow.setAlignment(Pos.CENTER_LEFT);
         Label contact = new Label(AppInfo.supportContactLine());
         contact.getStyleClass().add("activation-contact");
         contact.setWrapText(true);
         contact.setMinHeight(Region.USE_PREF_SIZE);
 
-        Label step2 = new Label("2. Saisissez ou collez le code d'activation recu :");
+        Label step2 = new Label("2. Collez ici le message ou le code reçu :");
         step2.getStyleClass().add("activation-step");
         TextArea codeField = new TextArea();
         codeField.setPromptText("XXXXXX-XXXXXX-XXXXXX-...");
@@ -107,7 +120,7 @@ public final class ActivationView {
         activate.getStyleClass().add("btn-primary");
         activate.setDefaultButton(true);
         activate.setOnAction(e -> {
-            Optional<LocalDate> expiry = license.activate(codeField.getText());
+            Optional<LocalDate> expiry = license.activate(LicenseCodec.extractCode(codeField.getText()));
             if (expiry.isPresent()) {
                 feedback.getStyleClass().setAll("activation-ok");
                 feedback.setText("Licence activee jusqu'au " + expiry.get().format(FR_DATE) + ". Merci !");
@@ -132,7 +145,7 @@ public final class ActivationView {
         Label version = new Label("Papaver-Pharma " + AppInfo.version());
         version.getStyleClass().add("kpi-label");
 
-        VBox card = new VBox(12, title, message, step1, machineRow, contact, step2, codeField, feedback, actions, version);
+        VBox card = new VBox(12, title, message, step1, machineRow, whatsappRow, contact, step2, codeField, feedback, actions, version);
         card.getStyleClass().add("card");
         card.setPadding(new Insets(26));
         return card;

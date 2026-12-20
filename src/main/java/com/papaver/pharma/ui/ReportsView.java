@@ -3,6 +3,7 @@ package com.papaver.pharma.ui;
 import com.papaver.pharma.config.AppSession;
 import com.papaver.pharma.dao.CashSessionDao;
 import com.papaver.pharma.dao.ReportDao;
+import com.papaver.pharma.service.AuthService;
 import com.papaver.pharma.service.CurrencyService;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -108,8 +109,10 @@ public class ReportsView {
         HBox kpis = new HBox(14,
                 kpiCard("Chiffre d'affaires net", kpiRevenue, "#0097A7"),
                 kpiCard("Nombre de ventes", kpiCount, "#004E6A"),
-                kpiCard("Panier moyen", kpiBasket, "#0284C7"),
-                kpiCard("Marge brute (taux)", kpiMargin, "#0F766E"));
+                kpiCard("Panier moyen", kpiBasket, "#0284C7"));
+        if (seesFinance()) {
+            kpis.getChildren().add(kpiCard("Marge brute (taux)", kpiMargin, "#0F766E"));
+        }
 
         revenueChart.setTitle("Evolution du chiffre d'affaires (" + AppSession.getActiveCurrency().getSymbol() + ")");
         revenueChart.setLegendVisible(false);
@@ -128,10 +131,13 @@ public class ReportsView {
         TabPane tabs = new TabPane();
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.setPrefHeight(470);
-        tabs.getTabs().addAll(
-                new Tab("Marges par produit", buildMarginTab()),
-                new Tab("Ventes par employe", buildSellerTab()),
-                new Tab("Exports", buildExportTab()));
+        if (seesFinance()) {
+            tabs.getTabs().add(new Tab("Marges par produit", buildMarginTab()));
+        }
+        tabs.getTabs().add(new Tab("Ventes par employe", buildSellerTab()));
+        if (seesFinance()) {
+            tabs.getTabs().add(new Tab("Exports", buildExportTab()));
+        }
 
         root.getChildren().addAll(title, filters, kpis, chartsRow, tabs);
         ScrollPane scroll = new ScrollPane(root);
@@ -143,6 +149,11 @@ public class ReportsView {
         }
         refresh();
         return scroll;
+    }
+
+    /** Marges et exports (qui contiennent des noms de patients) : admin et pharmacien uniquement. */
+    private static boolean seesFinance() {
+        return AuthService.canManageFinance(AppSession.getCurrentUser());
     }
 
     private Button quick(String label, int days) {
@@ -412,7 +423,10 @@ public class ReportsView {
         sb.append("CA net        : ").append(kpiRevenue.getText()).append("\n");
         sb.append("Ventes        : ").append(kpiCount.getText()).append("\n");
         sb.append("Panier moyen  : ").append(kpiBasket.getText()).append("\n");
-        sb.append("Marge brute   : ").append(kpiMargin.getText()).append("\n\n");
+        if (seesFinance()) {
+            sb.append("Marge brute   : ").append(kpiMargin.getText()).append("\n");
+        }
+        sb.append("\n");
 
         sb.append("PAR MODE DE PAIEMENT\n");
         for (CashSessionDao.PaymentLine l : lastPayments) {
@@ -426,6 +440,20 @@ public class ReportsView {
                     .append(ReportOutput.padLeft(String.valueOf(s.salesCount()), 6))
                     .append(ReportOutput.padLeft(currencyService.formatBase(s.netRevenueBase()), 20)).append("\n");
         }
+        if (seesFinance()) {
+            appendMargins(sb);
+        }
+        sb.append("\nCA PAR JOUR\n");
+        for (ReportDao.DayRow d : lastDays) {
+            if (d.salesCount() > 0) {
+                sb.append("  ").append(d.day().format(D)).append(ReportOutput.padLeft(String.valueOf(d.salesCount()), 6))
+                        .append(ReportOutput.padLeft(currencyService.formatBase(d.netRevenueBase()), 20)).append("\n");
+            }
+        }
+        return sb.toString();
+    }
+
+    private void appendMargins(StringBuilder sb) {
         sb.append("\nMARGES PAR PRODUIT\n");
         sb.append("  ").append(ReportOutput.padRight("Produit", 28)).append(ReportOutput.padLeft("Qte", 14))
                 .append(ReportOutput.padLeft("CA", 16)).append(ReportOutput.padLeft("Marge", 16))
@@ -437,14 +465,6 @@ public class ReportsView {
                     .append(ReportOutput.padLeft(currencyService.formatBase(m.marginBase()), 16))
                     .append(ReportOutput.padLeft(m.marginRatePercent() + "%", 8)).append("\n");
         }
-        sb.append("\nCA PAR JOUR\n");
-        for (ReportDao.DayRow d : lastDays) {
-            if (d.salesCount() > 0) {
-                sb.append("  ").append(d.day().format(D)).append(ReportOutput.padLeft(String.valueOf(d.salesCount()), 6))
-                        .append(ReportOutput.padLeft(currencyService.formatBase(d.netRevenueBase()), 20)).append("\n");
-            }
-        }
-        return sb.toString();
     }
 
     private static String nz(String s) {

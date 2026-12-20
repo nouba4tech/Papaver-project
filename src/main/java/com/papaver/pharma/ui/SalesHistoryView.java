@@ -80,7 +80,7 @@ public class SalesHistoryView {
         TableColumn<Sale, String> statusCol = new TableColumn<>("Statut");
         statusCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getStatus().getLabel()));
 
-        salesTable.getColumns().addAll(recCol, dateCol, patCol, payCol, insAmtCol, dueCol, statusCol);
+        salesTable.getColumns().setAll(recCol, dateCol, patCol, payCol, insAmtCol, dueCol, statusCol);
         salesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(salesTable, Priority.ALWAYS);
 

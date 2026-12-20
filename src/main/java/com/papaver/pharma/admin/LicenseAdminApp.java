@@ -24,6 +24,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -77,7 +78,7 @@ public class LicenseAdminApp extends Application {
         TextField clientField = new TextField();
         clientField.setPromptText("Nom de la pharmacie / du client");
         TextField phoneField = new TextField();
-        phoneField.setPromptText("Telephone du client (optionnel)");
+        phoneField.setPromptText("Numero WhatsApp du client, ex. 63 52 16 49");
         DatePicker expiryPicker = new DatePicker(LocalDate.now().plusYears(1));
         Label expiryHint = new Label("Nouvelle licence : 1 an a partir d'aujourd'hui.");
         expiryHint.setWrapText(true);
@@ -117,6 +118,24 @@ public class LicenseAdminApp extends Application {
             copyBtn.setText("Copie !");
         });
 
+        Button whatsappBtn = new Button("Envoyer par WhatsApp");
+        whatsappBtn.disableProperty().bind(copyBtn.disableProperty());
+        whatsappBtn.setOnAction(e -> {
+            String phone = whatsappNumber(phoneField.getText());
+            if (phone.length() < 10) {
+                error("Numero WhatsApp manquant", "Saisissez le numero WhatsApp du client (8 chiffres pour le Tchad, "
+                        + "sinon avec l'indicatif du pays).");
+                return;
+            }
+            String expiry = LicenseCodec.expiryOf(codeArea.getText()).map(d -> d.format(FR)).orElse("");
+            String message = "Bonjour " + clean(clientField.getText()) + ",\n"
+                    + "Voici votre code d'activation Papaver-Pharma, valable jusqu'au " + expiry + " :\n\n"
+                    + codeArea.getText() + "\n\n"
+                    + "Copiez ce message, collez-le dans l'écran d'activation puis cliquez sur Activer.";
+            getHostServices().showDocument("https://wa.me/" + phone + "?text="
+                    + URLEncoder.encode(message, StandardCharsets.UTF_8).replace("+", "%20"));
+        });
+
         Button generate = new Button("Generer le code");
         generate.setDefaultButton(true);
         generate.setStyle("-fx-font-weight: bold;");
@@ -153,7 +172,7 @@ public class LicenseAdminApp extends Application {
         form.setVgap(10);
         form.addRow(0, new Label("Identifiant du poste"), machineField);
         form.addRow(1, new Label("Client"), clientField);
-        form.addRow(2, new Label("Telephone"), phoneField);
+        form.addRow(2, new Label("WhatsApp"), phoneField);
         form.addRow(3, new Label("Valable jusqu'au"), expiryPicker);
         form.add(expiryHint, 1, 4);
         GridPane.setHgrow(machineField, Priority.ALWAYS);
@@ -167,7 +186,10 @@ public class LicenseAdminApp extends Application {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(220);
         table.getSelectionModel().selectedItemProperty().addListener((obs, o, row) -> {
-            if (row != null) {
+            if (row != null && row.length > 5) {
+                machineField.setText(row[1]);
+                clientField.setText(row[2]);
+                phoneField.setText(row[3]);
                 codeArea.setText(row[5]);
                 copyBtn.setDisable(false);
                 copyBtn.setText("Copier le code");
@@ -180,7 +202,7 @@ public class LicenseAdminApp extends Application {
                 + "Envoyez-lui le code genere (WhatsApp, SMS, e-mail) : il le colle dans Papaver-Pharma.");
         help.setWrapText(true);
 
-        HBox actions = new HBox(10, generate, copyBtn);
+        HBox actions = new HBox(10, generate, whatsappBtn, copyBtn);
         actions.setAlignment(Pos.CENTER_LEFT);
         VBox root = new VBox(12, title, help, form, actions, codeArea, new Label("Codes deja emis (cliquez pour revoir un code)"), table);
         root.setPadding(new Insets(20));
@@ -244,6 +266,12 @@ public class LicenseAdminApp extends Application {
         }
         Files.writeString(HISTORY, String.join(";", row) + "\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
         history.add(0, row);
+    }
+
+    /** Chiffres seuls avec indicatif ; un numero local de 8 chiffres est complete avec celui du Tchad (235). */
+    static String whatsappNumber(String raw) {
+        String digits = Objects.requireNonNullElse(raw, "").replaceAll("\\D", "").replaceFirst("^00", "");
+        return digits.length() == 8 ? "235" + digits : digits;
     }
 
     private static String clean(String s) {

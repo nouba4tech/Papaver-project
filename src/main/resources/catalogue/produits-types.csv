@@ -1,0 +1,101 @@
+# zone|nom|DCI|dosage|forme|classe|ordonnance|prix de vente indicatif (FCFA)
+A|Doliprane 1000 mg|Paracetamol|1000 mg|Comprime|Antalgique|0|1450
+A|Efferalgan 500 mg|Paracetamol|500 mg|Comprime effervescent|Antalgique|0|1250
+A|Dafalgan 1 g|Paracetamol|1 g|Comprime|Antalgique|0|1500
+A|Advil 400 mg|Ibuprofene|400 mg|Comprime|Anti-inflammatoire|0|2200
+A|Aspegic 1000 mg|Acetylsalicylate de lysine|1000 mg|Sachet|Antalgique|0|2400
+A|Voltarene 50 mg|Diclofenac|50 mg|Comprime|Anti-inflammatoire|1|2600
+A|Profenid 100 mg|Ketoprofene|100 mg|Comprime|Anti-inflammatoire|1|3200
+A|Spasfon 80 mg|Phloroglucinol|80 mg|Comprime|Antispasmodique|0|2800
+A|Contramal 50 mg|Tramadol|50 mg|Gelule|Antalgique opioide|1|2900
+A|Efferalgan Codeine|Paracetamol + Codeine|500 mg / 30 mg|Comprime effervescent|Antalgique opioide|1|2700
+B|Coartem 20/120 mg|Artemether + Lumefantrine|20 mg / 120 mg|Comprime|Antipaludique ACT|1|3200
+B|Artefan 80/480 mg|Artemether + Lumefantrine|80 mg / 480 mg|Comprime|Antipaludique ACT|1|2850
+B|Coartem 80/480 mg|Artemether + Lumefantrine|80 mg / 480 mg|Comprime|Antipaludique ACT|1|3900
+B|Malarone 250/100 mg|Atovaquone + Proguanil|250 mg / 100 mg|Comprime|Antipaludique|1|24000
+B|Lariam 250 mg|Mefloquine|250 mg|Comprime|Antipaludique|1|14500
+B|Quinimax 500 mg|Quinine et alcaloides|500 mg|Comprime|Antipaludique|1|4200
+B|Fansidar 500/25 mg|Sulfadoxine + Pyrimethamine|500 mg / 25 mg|Comprime|Antipaludique|1|1800
+B|ASAQ Winthrop 100/270 mg|Artesunate + Amodiaquine|100 mg / 270 mg|Comprime|Antipaludique ACT|1|1900
+B|Eurartesim 320/40 mg|Piperaquine + Artenimol|320 mg / 40 mg|Comprime|Antipaludique ACT|1|6500
+B|Artesun 60 mg|Artesunate|60 mg|Poudre injectable|Antipaludique|1|3000
+C|Zentel 400 mg|Albendazole|400 mg|Comprime|Antihelminthique|1|1200
+C|Vermox 100 mg|Mebendazole|100 mg|Comprime|Antihelminthique|1|1500
+C|Fluvermal 100 mg|Flubendazole|100 mg|Comprime|Antihelminthique|0|2300
+C|Combantrin 125 mg|Pyrantel|125 mg|Comprime|Antihelminthique|0|2000
+C|Biltricide 600 mg|Praziquantel|600 mg|Comprime|Antibilharzien|1|12500
+C|Stromectol 3 mg|Ivermectine|3 mg|Comprime|Antiparasitaire|1|9500
+C|Flagyl 500 mg|Metronidazole|500 mg|Comprime|Antiparasitaire|1|2600
+C|Fasigyne 500 mg|Tinidazole|500 mg|Comprime|Antiparasitaire|1|2900
+C|Egaten 250 mg|Triclabendazole|250 mg|Comprime|Antihelminthique|1|5000
+C|Ascabiol 10 %|Benzoate de benzyle|10 %|Emulsion cutanee|Antiscabieux|0|5600
+D|Augmentin 1g|Amoxicilline + Acide clavulanique|1 g / 125 mg|Sachet|Antibiotique|1|5100
+D|Clamoxyl 500 mg|Amoxicilline|500 mg|Gelule|Antibiotique|1|2200
+D|Zithromax 250 mg|Azithromycine|250 mg|Comprime|Antibiotique|1|5200
+D|Ciflox 500 mg|Ciprofloxacine|500 mg|Comprime|Antibiotique|1|6800
+D|Oroken 200 mg|Cefixime|200 mg|Comprime|Antibiotique|1|7200
+D|Bactrim Forte 800/160 mg|Sulfamethoxazole + Trimethoprime|800 mg / 160 mg|Comprime|Antibiotique|1|2400
+D|Vibramycine 100 mg|Doxycycline|100 mg|Comprime|Antibiotique|1|2700
+D|Rocephine 1 g|Ceftriaxone|1 g|Poudre injectable|Antibiotique|1|5500
+D|Zovirax 200 mg|Aciclovir|200 mg|Comprime|Antiviral|1|8500
+D|Triflucan 150 mg|Fluconazole|150 mg|Gelule|Antifongique|1|4800
+E|Mopral 20 mg|Omeprazole|20 mg|Gelule|Antiulcereux|1|5200
+E|Inexium 40 mg|Esomeprazole|40 mg|Comprime|Antiulcereux|1|9800
+E|Gaviscon|Alginate et bicarbonate de sodium|500 mg / 267 mg|Suspension buvable|Antireflux|0|3600
+E|Maalox|Hydroxydes d'aluminium et de magnesium|400 mg / 400 mg|Comprime a croquer|Antiacide|0|2900
+E|Smecta 3 g|Diosmectite|3 g|Sachet|Antidiarrheique|0|3100
+E|Imodium 2 mg|Loperamide|2 mg|Gelule|Antidiarrheique|1|2800
+E|Motilium 10 mg|Domperidone|10 mg|Comprime|Antiemetique|1|2900
+E|Primperan 10 mg|Metoclopramide|10 mg|Comprime|Antiemetique|1|1900
+E|Duphalac 10 g/15 ml|Lactulose|10 g / 15 ml|Solution buvable|Laxatif|0|3400
+E|Forlax 10 g|Macrogol 4000|10 g|Sachet|Laxatif|0|4100
+F|Ventoline 100 mcg|Salbutamol|100 mcg/dose|Inhalateur|Bronchodilatateur|1|3600
+F|Seretide 250/25 mcg|Fluticasone + Salmeterol|250 mcg / 25 mcg|Inhalateur|Antiasthmatique|1|24500
+F|Pulmicort 200 mcg|Budesonide|200 mcg/dose|Inhalateur|Antiasthmatique|1|11500
+F|Zyrtec 10 mg|Cetirizine|10 mg|Comprime|Antihistaminique|0|3300
+F|Clarityne 10 mg|Loratadine|10 mg|Comprime|Antihistaminique|0|3500
+F|Aerius 5 mg|Desloratadine|5 mg|Comprime|Antihistaminique|1|4600
+F|Mucomyst 200 mg|Acetylcysteine|200 mg|Sachet|Mucolytique|0|2700
+F|Toplexil|Oxomemazine|0,33 mg/ml|Sirop|Antitussif|1|2500
+F|Nasonex 50 mcg|Mometasone|50 mcg/dose|Spray nasal|Corticoide nasal|1|7400
+F|Solupred 20 mg|Prednisolone|20 mg|Comprime|Corticoide|1|3000
+G|Amlor 5 mg|Amlodipine|5 mg|Gelule|Inhibiteur calcique|1|3900
+G|Lasilix 40 mg|Furosemide|40 mg|Comprime|Diuretique|1|2300
+G|Tenormine 100 mg|Atenolol|100 mg|Comprime|Betabloquant|1|4400
+G|Renitec 20 mg|Enalapril|20 mg|Comprime|Inhibiteur de l'ECA|1|5600
+G|Coversyl 5 mg|Perindopril|5 mg|Comprime|Inhibiteur de l'ECA|1|9200
+G|Cozaar 50 mg|Losartan|50 mg|Comprime|Sartan|1|8900
+G|Tahor 20 mg|Atorvastatine|20 mg|Comprime|Statine|1|9700
+G|Plavix 75 mg|Clopidogrel|75 mg|Comprime|Antiagregant plaquettaire|1|16500
+G|Kardegic 75 mg|Acetylsalicylate de lysine|75 mg|Sachet|Antiagregant plaquettaire|1|2600
+G|Aldactone 25 mg|Spironolactone|25 mg|Comprime|Diuretique|1|4300
+H|Glucophage 850 mg|Metformine|850 mg|Comprime|Biguanide|1|2500
+H|Glucophage 1000 mg|Metformine|1000 mg|Comprime|Biguanide|1|3200
+H|Diamicron MR 60 mg|Gliclazide|60 mg|Comprime|Sulfamide hypoglycemiant|1|6900
+H|Amarel 2 mg|Glimepiride|2 mg|Comprime|Sulfamide hypoglycemiant|1|5400
+H|Daonil 5 mg|Glibenclamide|5 mg|Comprime|Sulfamide hypoglycemiant|1|2400
+H|Januvia 100 mg|Sitagliptine|100 mg|Comprime|Antidiabetique|1|24800
+H|Lantus 100 UI/ml|Insuline glargine|100 UI/ml|Solution injectable|Insuline|1|32000
+H|NovoRapid 100 UI/ml|Insuline asparte|100 UI/ml|Solution injectable|Insuline|1|28500
+H|Levothyrox 100 mcg|Levothyroxine|100 mcg|Comprime|Hormone thyroidienne|1|2600
+H|Neo-Mercazole 20 mg|Carbimazole|20 mg|Comprime|Antithyroidien|1|5100
+I|Betadine 10 %|Povidone iodee|10 %|Solution cutanee|Antiseptique|0|2900
+I|Biafine|Trolamine|0,67 %|Emulsion cutanee|Cicatrisant|0|4800
+I|Fucidine 2 %|Acide fusidique|2 %|Creme|Antibiotique local|1|3100
+I|Diprosone 0,05 %|Betamethasone|0,05 %|Creme|Corticoide local|1|2700
+I|Locoid 0,1 %|Hydrocortisone butyrate|0,1 %|Creme|Corticoide local|1|3000
+I|Pevaryl 1 %|Econazole|1 %|Creme|Antifongique local|0|3200
+I|Lamisil 1 %|Terbinafine|1 %|Creme|Antifongique local|0|4100
+I|Ketoderm 2 %|Ketoconazole|2 %|Gel|Antifongique local|1|4700
+I|Bepanthen 5 %|Dexpanthenol|5 %|Pommade|Cicatrisant|0|3700
+I|Cutacnyl 5 %|Peroxyde de benzoyle|5 %|Gel|Antiacneique|0|3900
+J|SRO + Zinc Kit|Sels de rehydratation + Zinc|20.5 g + 20 mg|Sachet|Rehydratation orale|0|750
+J|Doliprane 2,4 %|Paracetamol|2,4 %|Suspension buvable|Antalgique|0|1800
+J|Advil enfants 20 mg/ml|Ibuprofene|20 mg/ml|Suspension buvable|Anti-inflammatoire|0|2900
+J|Zinc dispersible 20 mg|Sulfate de zinc|20 mg|Comprime|Oligo-element|0|900
+J|Tardyferon 80 mg|Sulfate ferreux|80 mg|Comprime|Antianemique|0|2800
+J|Speciafoldine 5 mg|Acide folique|5 mg|Comprime|Antianemique|0|1700
+J|Supradyn|Multivitamines et mineraux||Comprime effervescent|Vitamines|0|6500
+J|Laroscorbine 1 g|Acide ascorbique|1 g|Comprime effervescent|Vitamines|0|2900
+J|Uvedose 100 000 UI|Cholecalciferol|100 000 UI|Solution buvable|Vitamines|1|2200
+J|Magne B6|Magnesium + Vitamine B6|48 mg / 5 mg|Comprime|Oligo-element|0|4500

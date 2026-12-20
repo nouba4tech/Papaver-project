@@ -1,6 +1,8 @@
 package com.papaver.pharma.config;
 
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 
 /** Version de l'application et coordonnees du support (papaver.properties). */
@@ -41,6 +43,14 @@ public final class AppInfo {
 
     public static String supportEmail() {
         return PROPS.getProperty("support.email", "").trim();
+    }
+
+    /** Numeros WhatsApp au format international, tels qu'affiches (liste vide = aucun bouton). */
+    public static List<String> supportWhatsapp() {
+        return Arrays.stream(PROPS.getProperty("support.whatsapp", "").split(","))
+                .map(String::trim)
+                .filter(n -> !n.isEmpty())
+                .toList();
     }
 
     /** Ligne de contact du support, prete a afficher. */

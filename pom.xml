@@ -59,6 +59,19 @@
             <version>${jackson.version}</version>
         </dependency>
 
+        <!-- Export vers Microsoft Access (.accdb) -->
+        <dependency>
+            <groupId>com.healthmarketscience.jackcess</groupId>
+            <artifactId>jackcess</artifactId>
+            <version>4.0.8</version>
+        </dependency>
+        <!-- Version recente a la place de celle de jackcess (3.10, CVE-2025-48924) -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+            <version>3.20.0</version>
+        </dependency>
+
         <!-- Logging -->
         <dependency>
             <groupId>org.slf4j</groupId>

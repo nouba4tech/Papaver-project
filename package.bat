@@ -28,6 +28,9 @@ set "DEPS=%DEPS%;%M2%\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.1
 set "DEPS=%DEPS%;%M2%\org\slf4j\slf4j-api\2.0.13\slf4j-api-2.0.13.jar"
 set "DEPS=%DEPS%;%M2%\ch\qos\logback\logback-classic\1.4.14\logback-classic-1.4.14.jar"
 set "DEPS=%DEPS%;%M2%\ch\qos\logback\logback-core\1.4.14\logback-core-1.4.14.jar"
+set "DEPS=%DEPS%;%M2%\com\healthmarketscience\jackcess\jackcess\4.0.8\jackcess-4.0.8.jar"
+set "DEPS=%DEPS%;%M2%\org\apache\commons\commons-lang3\3.20.0\commons-lang3-3.20.0.jar"
+set "DEPS=%DEPS%;%M2%\commons-logging\commons-logging\1.2\commons-logging-1.2.jar"
 
 echo [1/3] Compilation...
 if exist target\classes rmdir /s /q target\classes

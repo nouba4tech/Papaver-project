@@ -11,6 +11,7 @@ import com.papaver.pharma.dao.SaleAndAuditDao;
 import com.papaver.pharma.model.AuditLog;
 import com.papaver.pharma.model.Medication;
 import com.papaver.pharma.model.StockBatch;
+import com.papaver.pharma.service.AuthService;
 import com.papaver.pharma.service.CurrencyService;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -72,7 +73,10 @@ public class DashboardView {
         kpiAlertsDetail.getStyleClass().add("kpi-label");
         alertsCard.getChildren().add(kpiAlertsDetail);
         kpiGrid.add(alertsCard, 3, 0);
-        kpiGrid.add(createKpiCard("Valeur du stock (cout d'achat)", kpiStockValue, "#0F766E"), 4, 0);
+        boolean seesFinance = AuthService.canManageFinance(AppSession.getCurrentUser());
+        if (seesFinance) {
+            kpiGrid.add(createKpiCard("Valeur du stock (cout d'achat)", kpiStockValue, "#0F766E"), 4, 0);
+        }
 
         VBox paymentCard = new VBox(8);
         paymentCard.getStyleClass().add("card");
@@ -107,7 +111,10 @@ public class DashboardView {
         paymentCard.setPrefWidth(320);
         HBox salesRow = new HBox(14, trendCard, paymentCard);
 
-        root.getChildren().addAll(header, kpiGrid, salesRow, alertsRow, auditCard);
+        root.getChildren().addAll(header, kpiGrid, salesRow, alertsRow);
+        if (seesFinance) {
+            root.getChildren().add(auditCard);
+        }
         refresh();
         return root;
     }
@@ -135,7 +142,7 @@ public class DashboardView {
                 c.getValue().getExpiryDate() != null ? c.getValue().getExpiryDate().toString() : "-"));
         TableColumn<StockBatch, String> qtyCol = new TableColumn<>("Qte");
         qtyCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getRemainingLabel()));
-        expiryTable.getColumns().addAll(medCol, lotCol, expCol, qtyCol);
+        expiryTable.getColumns().setAll(medCol, lotCol, expCol, qtyCol);
         expiryTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
@@ -147,7 +154,7 @@ public class DashboardView {
         stockCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getStockLabel()));
         TableColumn<Medication, String> minCol = new TableColumn<>("Seuil Min");
         minCol.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().getMinStockThreshold())));
-        lowStockTable.getColumns().addAll(medCol, stockCol, minCol);
+        lowStockTable.getColumns().setAll(medCol, stockCol, minCol);
         lowStockTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
@@ -164,7 +171,7 @@ public class DashboardView {
         actCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getAction()));
         TableColumn<AuditLog, String> detCol = new TableColumn<>("Details");
         detCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getDetails()));
-        auditTable.getColumns().addAll(dateCol, userCol, actCol, detCol);
+        auditTable.getColumns().setAll(dateCol, userCol, actCol, detCol);
         auditTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 

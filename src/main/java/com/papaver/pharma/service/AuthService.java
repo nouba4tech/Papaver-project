@@ -8,6 +8,7 @@ import com.papaver.pharma.model.Role;
 import com.papaver.pharma.model.User;
 
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.Optional;
 
 public class AuthService {
@@ -32,17 +33,38 @@ public class AuthService {
         return Optional.of(user);
     }
 
-    public static boolean canManageInventory(User user) {
-        return user != null && (user.getRole() == Role.ADMIN
-                || user.getRole() == Role.PHARMACIEN
-                || user.getRole() == Role.GESTIONNAIRE_STOCK);
+    // ------------------------------------------------------------------ droits par role
+    //
+    // ADMIN               tout
+    // PHARMACIEN          tout sauf les parametres et les utilisateurs
+    // CAISSIER            vente, caisse, patients ; stocks et rapports en lecture
+    // GESTIONNAIRE_STOCK  stocks et grossistes ; rapports en lecture
+    // CONSULTATION        tableau de bord, rapports et stocks en lecture
+
+    private static boolean hasRole(User user, Role... roles) {
+        return user != null && Arrays.asList(roles).contains(user.getRole());
     }
 
-    public static boolean canManageSettings(User user) {
-        return user != null && (user.getRole() == Role.ADMIN || user.getRole() == Role.PHARMACIEN);
+    /** Encaisser, tenir une caisse, gerer les patients, revoir les tickets. */
+    public static boolean canSell(User user) {
+        return hasRole(user, Role.ADMIN, Role.PHARMACIEN, Role.CAISSIER);
+    }
+
+    public static boolean canManageInventory(User user) {
+        return hasRole(user, Role.ADMIN, Role.PHARMACIEN, Role.GESTIONNAIRE_STOCK);
+    }
+
+    /** Marges, valeur du stock, journal d'audit, assurances et facturation tiers-payant. */
+    public static boolean canManageFinance(User user) {
+        return hasRole(user, Role.ADMIN, Role.PHARMACIEN);
     }
 
     public static boolean canCancelSales(User user) {
-        return user != null && (user.getRole() == Role.ADMIN || user.getRole() == Role.PHARMACIEN);
+        return hasRole(user, Role.ADMIN, Role.PHARMACIEN);
+    }
+
+    /** Parametres de l'officine, devises et comptes utilisateurs. */
+    public static boolean canManageSettings(User user) {
+        return hasRole(user, Role.ADMIN);
     }
 }

@@ -23,6 +23,16 @@ public class Medication {
     /** Prix de vente a l'unite (optionnel : sinon prix boite / unites par boite). */
     private BigDecimal unitSellingPriceBase;
 
+    /** Emplacement : zone (lettre) et numero de casier, ex. A-03. */
+    private String zoneCode;
+    private Integer shelfNumber;
+    private String zoneName;
+    private String zoneColor;
+    /** Version de la photo en base ; 0 = pas de photo, on dessine la boite. */
+    private long photoVersion;
+    /** Faux pour un produit du catalogue qui n'a encore jamais eu de lot (pas d'alerte de stock). */
+    private boolean everStocked = true;
+
     // Champs calcules depuis les lots non expires
     // availableStock est exprime en unites de stock (= boites si unitsPerBox = 1)
     private int availableStock;
@@ -84,6 +94,27 @@ public class Medication {
     public int getAvailableBoxes() { return availableBoxes; }
     public void setAvailableBoxes(int availableBoxes) { this.availableBoxes = availableBoxes; }
 
+    public String getZoneCode() { return zoneCode; }
+    public void setZoneCode(String zoneCode) { this.zoneCode = zoneCode; }
+    public Integer getShelfNumber() { return shelfNumber; }
+    public void setShelfNumber(Integer shelfNumber) { this.shelfNumber = shelfNumber; }
+    public String getZoneName() { return zoneName; }
+    public void setZoneName(String zoneName) { this.zoneName = zoneName; }
+    public String getZoneColor() { return zoneColor; }
+    public void setZoneColor(String zoneColor) { this.zoneColor = zoneColor; }
+    public long getPhotoVersion() { return photoVersion; }
+    public void setPhotoVersion(long photoVersion) { this.photoVersion = photoVersion; }
+    public boolean isEverStocked() { return everStocked; }
+    public void setEverStocked(boolean everStocked) { this.everStocked = everStocked; }
+
+    /** Code d'emplacement affiche : "A-03", "A" sans casier, ou vide. */
+    public String getLocationCode() {
+        if (zoneCode == null || zoneCode.isBlank()) {
+            return "";
+        }
+        return shelfNumber == null ? zoneCode : String.format("%s-%02d", zoneCode, shelfNumber);
+    }
+
     public boolean isSellableByUnit() {
         return unitsPerBox > 1;
     }
@@ -113,7 +144,7 @@ public class Medication {
 
     /** Le seuil minimum est exprime en boites. */
     public boolean isLowStock() {
-        return availableStock <= (long) minStockThreshold * Math.max(1, unitsPerBox);
+        return everStocked && availableStock <= (long) minStockThreshold * Math.max(1, unitsPerBox);
     }
 
     @Override

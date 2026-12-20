@@ -1,0 +1,188 @@
+package com.papaver.pharma.ui;
+
+import com.papaver.pharma.backup.DatabaseBackup;
+import com.papaver.pharma.backup.TableExport;
+import com.papaver.pharma.config.AppSession;
+import com.papaver.pharma.config.DatabaseConfig;
+import com.papaver.pharma.dao.SaleAndAuditDao;
+import com.papaver.pharma.service.OfflineSyncService;
+import javafx.concurrent.Task;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.function.Consumer;
+
+/** Onglet "Sauvegarde" des parametres : exporter la base, ou la remplacer par un fichier. */
+final class BackupView {
+    private final Runnable onImported;
+    private final ProgressIndicator spinner = new ProgressIndicator();
+    private final Label status = new Label();
+    private final VBox content = new VBox(18);
+    private File lastFolder;
+
+    /** @param onImported appele apres un import : la session en cours n'est plus valable */
+    BackupView(Runnable onImported) {
+        this.onImported = onImported;
+    }
+
+    VBox createView() {
+        GridPane exports = new GridPane();
+        exports.setHgap(16);
+        exports.setVgap(12);
+        exportRow(exports, 0, "Sauvegarder (.sql)", "btn-primary", "sql", "Sauvegarde SQL",
+                "Copie complète, photos comprises. C'est le fichier à garder pour tout restaurer.", DatabaseBackup::exportSql);
+        exportRow(exports, 1, "Exporter vers Excel", "btn-secondary", "xlsx", "Classeur Excel",
+                "Une feuille par table. Sans les mots de passe ni les photos.", TableExport::exportExcel);
+        exportRow(exports, 2, "Exporter vers Access", "btn-secondary", "accdb", "Base Access",
+                "Base Access prête à ouvrir. Sans les mots de passe ni les photos.", TableExport::exportAccess);
+
+        Button importBtn = new Button("Importer une base (.sql)");
+        importBtn.getStyleClass().add("btn-danger");
+        importBtn.setOnAction(e -> chooseAndImport());
+        Label importHelp = new Label("Remplace toutes les données actuelles par celles du fichier. "
+                + "La base actuelle est d'abord sauvegardée automatiquement.");
+        importHelp.setWrapText(true);
+
+        Label exportTitle = new Label("Exporter");
+        exportTitle.getStyleClass().add("product-card-title");
+        Label importTitle = new Label("Importer");
+        importTitle.getStyleClass().add("product-card-title");
+        Label privacy = new Label("Ces fichiers contiennent des données de patients : gardez-les en lieu sûr.");
+        privacy.getStyleClass().add("kpi-label");
+
+        spinner.setPrefSize(22, 22);
+        status.setWrapText(true);
+        status.setMinHeight(Region.USE_PREF_SIZE);
+        HBox progress = new HBox(10, spinner, status);
+        progress.setAlignment(Pos.CENTER_LEFT);
+        spinner.setVisible(false);
+
+        content.getChildren().setAll(exportTitle, exports, privacy, importTitle, new VBox(8, importHelp, importBtn));
+        VBox card = new VBox(18, content, progress);
+        card.setPadding(new Insets(18));
+        card.getStyleClass().add("card");
+        return card;
+    }
+
+    private interface Export {
+        void write(Path target) throws Exception;
+    }
+
+    private void exportRow(GridPane grid, int row, String text, String style, String extension, String type, String help, Export export) {
+        Button b = new Button(text);
+        b.getStyleClass().add(style);
+        b.setMinWidth(210);
+        b.setOnAction(e -> {
+            FileChooser chooser = chooser(type, extension);
+            chooser.setTitle(text);
+            chooser.setInitialFileName("papaver-" + LocalDate.now() + "." + extension);
+            File file = chooser.showSaveDialog(content.getScene().getWindow());
+            if (file == null) {
+                return;
+            }
+            lastFolder = file.getParentFile();
+            run("Export en cours...", () -> {
+                export.write(file.toPath());
+                audit("EXPORT_DB", file.getName());
+                return file;
+            }, f -> status.setText("Fichier enregistré : " + f + " (" + Math.max(1, f.length() / 1024) + " Ko)"));
+        });
+        Label l = new Label(help);
+        l.setWrapText(true);
+        grid.addRow(row, b, l);
+    }
+
+    private FileChooser chooser(String type, String extension) {
+        FileChooser chooser = new FileChooser();
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(type, "*." + extension));
+        File start = lastFolder != null ? lastFolder : new File(System.getProperty("user.home"), "Documents");
+        if (Files.isDirectory(start.toPath())) {
+            chooser.setInitialDirectory(start);
+        }
+        return chooser;
+    }
+
+    private void chooseAndImport() {
+        int pending = new OfflineSyncService().getPendingCount();
+        if (pending > 0) {
+            UiUtils.showError("Ventes en attente", pending + " vente(s) faite(s) hors-ligne ne sont pas encore enregistrées "
+                    + "dans la base. Attendez leur envoi avant d'importer une autre base.");
+            return;
+        }
+        FileChooser chooser = chooser("Sauvegarde SQL", "sql");
+        chooser.setTitle("Importer une base");
+        File file = chooser.showOpenDialog(content.getScene().getWindow());
+        if (file == null || !UiUtils.confirm("Remplacer la base", "Toutes les données de « "
+                + DatabaseConfig.loadSettings().getDatabase() + " » seront remplacées par celles de " + file.getName()
+                + ".\n\nFermez d'abord Papaver-Pharma sur les autres postes. Ensuite, il faudra se reconnecter avec "
+                + "un compte de la base importée.\n\nContinuer ?")) {
+            return;
+        }
+        // Aucune vente ni saisie pendant le remplacement de la base
+        Parent screen = content.getScene().getRoot();
+        screen.setDisable(true);
+        run("Import en cours, ne fermez pas l'application...", () -> DatabaseBackup.importSql(file.toPath()), safety -> {
+            screen.setDisable(false);
+            UiUtils.showInfo("Base importée", "Les données de " + file.getName() + " sont en place.\n\n"
+                    + "L'ancienne base est sauvegardée ici :\n" + safety);
+            onImported.run();
+        }, () -> screen.setDisable(false));
+    }
+
+    private interface Work<T> {
+        T run() throws Exception;
+    }
+
+    private <T> void run(String message, Work<T> work, Consumer<T> onDone) {
+        run(message, work, onDone, () -> { });
+    }
+
+    private <T> void run(String message, Work<T> work, Consumer<T> onDone, Runnable onFailed) {
+        Task<T> task = new Task<>() {
+            @Override
+            protected T call() throws Exception {
+                return work.run();
+            }
+        };
+        content.setDisable(true);
+        spinner.setVisible(true);
+        status.setText(message);
+        task.setOnSucceeded(e -> {
+            finish("");
+            onDone.accept(task.getValue());
+        });
+        task.setOnFailed(e -> {
+            finish("");
+            onFailed.run();
+            UiUtils.showError("Opération impossible", String.valueOf(task.getException().getMessage()));
+        });
+        // pas un thread "daemon" : fermer la fenetre ne doit pas couper un import au milieu
+        new Thread(task, "papaver-backup").start();
+    }
+
+    private void finish(String message) {
+        content.setDisable(false);
+        spinner.setVisible(false);
+        status.setText(message);
+    }
+
+    private static void audit(String action, String details) {
+        var user = AppSession.getCurrentUser();
+        if (user != null) {
+            new SaleAndAuditDao().recordAuditLog(user.getId(), user.getUsername(), action, "DATABASE", null, details);
+        }
+    }
+}

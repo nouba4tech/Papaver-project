@@ -10,10 +10,10 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -22,6 +22,7 @@ import javafx.scene.layout.RowConstraints;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.SVGPath;
 
 import java.io.InputStream;
 import java.time.Year;
@@ -40,7 +41,14 @@ public class LoginView {
     private final TextField passwordVisibleField = new TextField();
     private final Label errorLabel = new Label();
     private final Circle statusDot = new Circle(4);
-    private final Label statusText = new Label();
+    private final Label statusText = new Label("Base de données injoignable");
+    private final HBox statusBar = new HBox(8);
+
+    // Icones Material (trace 24 x 24)
+    private static final String SHIELD = "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z";
+    private static final String LOCK = "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z";
+    private static final String EYE = "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z";
+    private static final String EYE_OFF = EYE + "M3 2.5L21.5 21l-1.4 1.4L1.6 3.9z";
 
     public LoginView(Consumer<User> onLoginSuccess) {
         this.onLoginSuccess = onLoginSuccess;
@@ -79,20 +87,10 @@ public class LoginView {
         logoCard.getStyleClass().add("login-logo-card");
         logoCard.setMaxWidth(Region.USE_PREF_SIZE);
 
-        Label tagline = new Label("Votre officine,\nsimple et sous controle.");
+        Label tagline = new Label("Votre officine,\nsimple et sous contrôle.");
         tagline.getStyleClass().add("login-tagline");
         tagline.setWrapText(true);
         tagline.setMinHeight(Region.USE_PREF_SIZE);
-        Label taglineSub = new Label("Comptoir, stocks, assurances et caisse reunis dans un seul outil, meme sans Internet.");
-        taglineSub.getStyleClass().add("login-tagline-sub");
-        taglineSub.setWrapText(true);
-        taglineSub.setMinHeight(Region.USE_PREF_SIZE);
-
-        VBox features = new VBox(16,
-                feature("1", "Comptoir rapide & tiers-payant", "Vente a la boite ou a l'unite, Mobile Money, part assurance calculee."),
-                feature("2", "Stocks surs et traces", "Lots, peremptions, authenticite et inventaire physique."),
-                feature("3", "Caisse et rapports", "Ouverture, cloture avec ecart, marges et exports Excel."));
-
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
         Region topSpacer = new Region();
@@ -101,25 +99,8 @@ public class LoginView {
         Label footer = new Label("© " + Year.now() + " Pharmacie Papaver - Dr NGUEYANOUBA K. IDDO");
         footer.getStyleClass().add("login-brand-footer");
 
-        panel.getChildren().addAll(topSpacer, logoCard, new VBox(10, tagline, taglineSub), features, spacer, footer);
+        panel.getChildren().addAll(topSpacer, logoCard, tagline, spacer, footer);
         return panel;
-    }
-
-    private HBox feature(String number, String title, String text) {
-        Label icon = new Label(number);
-        icon.getStyleClass().add("login-feature-icon");
-        Label t = new Label(title);
-        t.getStyleClass().add("login-feature-title");
-        Label d = new Label(text);
-        d.getStyleClass().add("login-feature-text");
-        d.setWrapText(true);
-        d.setMinHeight(Region.USE_PREF_SIZE);
-        VBox texts = new VBox(2, t, d);
-        texts.setMinWidth(0);
-        HBox.setHgrow(texts, Priority.ALWAYS);
-        HBox box = new HBox(14, icon, texts);
-        box.setAlignment(Pos.CENTER_LEFT);
-        return box;
     }
 
     // ------------------------------------------------------------------ panneau formulaire
@@ -127,23 +108,20 @@ public class LoginView {
     private StackPane buildFormPanel() {
         Label title = new Label("Connexion");
         title.getStyleClass().add("login-title");
-        Label subtitle = new Label("Identifiez-vous pour ouvrir votre session de travail.");
-        subtitle.getStyleClass().add("login-subtitle");
-        subtitle.setWrapText(true);
-        subtitle.setMinHeight(Region.USE_PREF_SIZE);
-
-        usernameField.setPromptText("Votre identifiant");
+        StackPane shield = new StackPane(icon(SHIELD, "login-shield"));
+        shield.getStyleClass().add("login-shield-badge");
+        shield.setMaxWidth(Region.USE_PREF_SIZE);
         usernameField.getStyleClass().add("login-input");
 
-        passwordField.setPromptText("Votre mot de passe");
         passwordField.getStyleClass().add("login-input-password");
-        passwordVisibleField.setPromptText("Votre mot de passe");
         passwordVisibleField.getStyleClass().add("login-input");
         passwordVisibleField.textProperty().bindBidirectional(passwordField.textProperty());
         passwordVisibleField.setVisible(false);
         passwordVisibleField.setManaged(false);
 
-        Button eyeBtn = new Button("Afficher");
+        Button eyeBtn = new Button();
+        eyeBtn.setGraphic(icon(EYE, "login-eye-icon"));
+        eyeBtn.setTooltip(new Tooltip("Afficher ou masquer le mot de passe"));
         eyeBtn.getStyleClass().add("login-eye");
         eyeBtn.setFocusTraversable(false);
         eyeBtn.setOnAction(e -> {
@@ -152,15 +130,19 @@ public class LoginView {
             passwordVisibleField.setManaged(show);
             passwordField.setVisible(!show);
             passwordField.setManaged(!show);
-            eyeBtn.setText(show ? "Masquer" : "Afficher");
+            eyeBtn.setGraphic(icon(show ? EYE_OFF : EYE, "login-eye-icon"));
             (show ? passwordVisibleField : passwordField).requestFocus();
             (show ? passwordVisibleField : passwordField).end();
         });
-        StackPane passwordStack = new StackPane(passwordField, passwordVisibleField, eyeBtn);
+        SVGPath lock = icon(LOCK, "login-lock-icon");
+        lock.setMouseTransparent(true);
+        StackPane passwordStack = new StackPane(passwordField, passwordVisibleField, lock, eyeBtn);
+        StackPane.setAlignment(lock, Pos.CENTER_LEFT);
+        StackPane.setMargin(lock, new Insets(0, 0, 0, 14));
         StackPane.setAlignment(eyeBtn, Pos.CENTER_RIGHT);
         StackPane.setMargin(eyeBtn, new Insets(0, 6, 0, 0));
-        passwordField.setStyle("-fx-padding: 11 80 11 14;");
-        passwordVisibleField.setStyle("-fx-padding: 11 80 11 14;");
+        passwordField.setStyle("-fx-padding: 11 52 11 42;");
+        passwordVisibleField.setStyle("-fx-padding: 11 52 11 42;");
 
         errorLabel.getStyleClass().add("login-error");
         errorLabel.setWrapText(true);
@@ -173,14 +155,6 @@ public class LoginView {
         loginBtn.setDefaultButton(true);
         loginBtn.setOnAction(e -> attemptLogin());
 
-        Label demoTitle = new Label("COMPTES DE DEMONSTRATION");
-        demoTitle.getStyleClass().add("login-demo-title");
-        FlowPane chips = new FlowPane(8, 8,
-                chip("Administrateur", "admin", "admin123"),
-                chip("Pharmacien", "pharmacien", "pharma123"),
-                chip("Caissier", "caissier", "caisse123"),
-                chip("Stock", "stock", "stock123"));
-
         Button dbConfigBtn = new Button("Configurer MySQL");
         dbConfigBtn.getStyleClass().add("login-link");
         dbConfigBtn.setOnAction(e -> {
@@ -190,12 +164,14 @@ public class LoginView {
         statusText.getStyleClass().add("login-status-text");
         Region statusSpacer = new Region();
         HBox.setHgrow(statusSpacer, Priority.ALWAYS);
-        HBox statusBar = new HBox(8, statusDot, statusText, statusSpacer, dbConfigBtn);
+        statusBar.getChildren().setAll(statusDot, statusText, statusSpacer, dbConfigBtn);
         statusBar.setAlignment(Pos.CENTER_LEFT);
 
         VBox form = new VBox(
-                new VBox(6, title, subtitle),
-                gap(26),
+                shield,
+                gap(14),
+                title,
+                gap(24),
                 fieldLabel("Identifiant"), gap(6), usernameField,
                 gap(16),
                 fieldLabel("Mot de passe"), gap(6), passwordStack,
@@ -203,9 +179,7 @@ public class LoginView {
                 errorLabel,
                 gap(8),
                 loginBtn,
-                gap(30),
-                demoTitle, gap(8), chips,
-                gap(30),
+                gap(24),
                 statusBar);
         form.setMaxWidth(400);
         form.setMaxHeight(Region.USE_PREF_SIZE);
@@ -230,19 +204,6 @@ public class LoginView {
         r.setMinHeight(h);
         r.setPrefHeight(h);
         return r;
-    }
-
-    private Button chip(String label, String user, String pass) {
-        Button b = new Button(label);
-        b.getStyleClass().add("login-chip");
-        b.setFocusTraversable(false);
-        b.setOnAction(e -> {
-            usernameField.setText(user);
-            passwordField.setText(pass);
-            showError(null);
-            passwordField.requestFocus();
-        });
-        return b;
     }
 
     private void attemptLogin() {
@@ -287,13 +248,16 @@ public class LoginView {
     }
 
     private void refreshDbStatus() {
-        if (DatabaseConfig.isDatabaseReachable()) {
-            statusDot.getStyleClass().setAll("login-status-dot-ok");
-            statusText.setText("Base MySQL connectee (" + DatabaseConfig.loadSettings().getHost() + ":"
-                    + DatabaseConfig.loadSettings().getPort() + ")");
-        } else {
-            statusDot.getStyleClass().setAll("login-status-dot-ko");
-            statusText.setText("Base MySQL injoignable - mode hors-ligne");
-        }
+        boolean ko = !DatabaseConfig.isDatabaseReachable();
+        statusDot.getStyleClass().setAll("login-status-dot-ko");
+        statusBar.setVisible(ko);
+        statusBar.setManaged(ko);
+    }
+
+    private static SVGPath icon(String path, String styleClass) {
+        SVGPath svg = new SVGPath();
+        svg.setContent(path);
+        svg.getStyleClass().add(styleClass);
+        return svg;
     }
 }

@@ -27,6 +27,20 @@ class LicenseCodecTest {
     }
 
     @Test
+    void codeIsFoundInsideAWhatsappMessage() throws Exception {
+        KeyPair kp = keys();
+        LocalDate expiry = LocalDate.of(2027, 12, 20);
+        String code = LicenseCodec.createCode(kp.getPrivate(), "AAAA-BBBB-CCCC", expiry);
+        String message = "Bonjour Pharmacie du Centre,\nVoici votre code d'activation Papaver-Pharma, valable jusqu'au 20/12/2027 :\n\n"
+                + code + "\n\nCopiez ce message et cliquez sur Activer.";
+
+        assertEquals(code, LicenseCodec.extractCode(message));
+        assertEquals(expiry, LicenseCodec.verify(LicenseCodec.extractCode(message), "AAAA-BBBB-CCCC", kp.getPublic()).orElseThrow());
+        assertEquals(expiry, LicenseCodec.expiryOf(code).orElseThrow());
+        assertEquals("abc", LicenseCodec.extractCode("abc"));
+    }
+
+    @Test
     void tamperedOrForeignCodeIsRejected() throws Exception {
         KeyPair kp = keys();
         String code = LicenseCodec.createCode(kp.getPrivate(), "AAAA-BBBB-CCCC", LocalDate.of(2027, 6, 1));

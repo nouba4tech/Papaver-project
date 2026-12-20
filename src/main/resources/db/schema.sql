@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_settings (
     tax_id VARCHAR(80) NULL,
     default_currency_code VARCHAR(10) NOT NULL,
     receipt_footer VARCHAR(255) NULL,
+    stock_alert_threshold INT NOT NULL DEFAULT 5,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_settings_currency FOREIGN KEY (default_currency_code) REFERENCES currencies(code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -26,7 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(60) NOT NULL UNIQUE,
     full_name VARCHAR(120) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
-    role ENUM('ADMIN', 'PHARMACIEN', 'CAISSIER', 'GESTIONNAIRE_STOCK') NOT NULL,
+    role ENUM('ADMIN', 'PHARMACIEN', 'CAISSIER', 'GESTIONNAIRE_STOCK', 'CONSULTATION') NOT NULL,
     active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -84,6 +85,21 @@ CREATE TABLE IF NOT EXISTS medications (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_med_name (commercial_name),
     INDEX idx_med_dci (dci)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Emplacements dans l'officine : une lettre par zone, completee du numero de casier (ex. A-03)
+CREATE TABLE IF NOT EXISTS storage_zones (
+    code VARCHAR(4) PRIMARY KEY,
+    name VARCHAR(80) NOT NULL,
+    color VARCHAR(7) NOT NULL DEFAULT '#00809A'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Photos a part pour ne pas alourdir les recherches dans le catalogue
+CREATE TABLE IF NOT EXISTS medication_images (
+    medication_id BIGINT PRIMARY KEY,
+    image MEDIUMBLOB NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_image_med FOREIGN KEY (medication_id) REFERENCES medications(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS stock_batches (
