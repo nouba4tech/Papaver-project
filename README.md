@@ -110,6 +110,9 @@ Les codes sont signés avec une clé privée Ed25519 conservée **uniquement** s
 Normalement inutile : GitHub construit l'installateur à chaque version (voir plus haut). Pour un test local :
 1. Prérequis : JDK 21+ (fournit `jpackage`) et **WiX Toolset 3.14**. Il suffit de décompresser `wix314-binaries.zip` (publié sur https://github.com/wixtoolset/wix3/releases) dans `%USERPROFILE%\tools\wix314`, ou de définir `WIX_HOME` vers ce dossier.
 2. Lancez `package.bat` (ou `package.bat 1.1.0` pour une autre version).
-3. L'installateur est généré dans `dist-build\installer\Papaver-Pharma-<version>.exe`. Java y est intégré : le poste cible n'a besoin que d'un serveur **MySQL 8+** accessible.
+3. L'installateur est généré dans `dist-build\installer\Papaver-Pharma-<version>.exe`. Java et MySQL y sont intégrés : il n'y a rien d'autre à installer sur le poste.
 
 L'installation se fait pour l'utilisateur courant (sans droits administrateur), avec un raccourci dans le menu Démarrer et, au choix, sur le Bureau. Pour une mise à jour, générez une version supérieure et installez-la par-dessus : l'ancienne est remplacée.
+
+## Page web de téléchargement
+Le dossier `site/` contient la page publique (GitHub Pages, branche `gh-pages`). Après une modification : `git subtree push --prefix site origin gh-pages`. Le bouton de téléchargement suit tout seul la dernière version publiée.
