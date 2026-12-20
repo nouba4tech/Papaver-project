@@ -10,6 +10,7 @@ import com.papaver.pharma.model.User;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.Set;
 
 public class AuthService {
     private final UserDao userDao = new UserDao();
@@ -31,6 +32,56 @@ public class AuthService {
         auditDao.recordAuditLog(user.getId(), user.getUsername(), "LOGIN", "USER",
                 String.valueOf(user.getId()), "Connexion reussie");
         return Optional.of(user);
+    }
+
+    // ------------------------------------------------------------------ mots de passe
+
+    /** Mots de passe des anciens comptes d'exemple : publics, donc a remplacer. */
+    private static final Set<String> EXAMPLE_PASSWORDS = Set.of("admin123", "pharma123", "caisse123", "stock123");
+    private static final int MIN_PASSWORD_LENGTH = 8;
+
+    public static boolean isExamplePassword(String rawPassword) {
+        return EXAMPLE_PASSWORDS.contains(rawPassword);
+    }
+
+    /** Vrai si la base n'a encore aucun compte (premier lancement). */
+    public boolean needsFirstAdmin() throws SQLException {
+        return userDao.findAll().isEmpty();
+    }
+
+    public void createFirstAdmin(String fullName, String username, String rawPassword) throws SQLException {
+        if (fullName.isBlank() || username.isBlank()) {
+            throw new IllegalArgumentException("Indiquez votre nom et un identifiant.");
+        }
+        checkNewPassword(rawPassword);
+        if (!needsFirstAdmin()) {
+            throw new IllegalArgumentException("Un compte existe déjà : connectez-vous.");
+        }
+        User admin = new User();
+        admin.setFullName(fullName.trim());
+        admin.setUsername(username.trim());
+        admin.setPasswordHash(PasswordHasher.hash(rawPassword));
+        admin.setRole(Role.ADMIN);
+        admin.setActive(true);
+        userDao.create(admin);
+    }
+
+    public void changePassword(User user, String rawPassword) throws SQLException {
+        checkNewPassword(rawPassword);
+        String hash = PasswordHasher.hash(rawPassword);
+        userDao.updatePasswordHash(user.getId(), hash);
+        user.setPasswordHash(hash);
+        auditDao.recordAuditLog(user.getId(), user.getUsername(), "CHANGE_PASSWORD", "USER",
+                String.valueOf(user.getId()), "Mot de passe d'exemple remplace");
+    }
+
+    static void checkNewPassword(String rawPassword) {
+        if (rawPassword == null || rawPassword.length() < MIN_PASSWORD_LENGTH || rawPassword.isBlank()) {
+            throw new IllegalArgumentException("Choisissez un mot de passe d'au moins " + MIN_PASSWORD_LENGTH + " caractères.");
+        }
+        if (isExamplePassword(rawPassword)) {
+            throw new IllegalArgumentException("Ce mot de passe est un exemple connu : choisissez-en un autre.");
+        }
     }
 
     // ------------------------------------------------------------------ droits par role

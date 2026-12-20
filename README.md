@@ -53,13 +53,11 @@ Plateforme Desktop de gestion d'officine pharmaceutique (inspirée de l'écosyst
 
 Ces fichiers contiennent des données de patients : conservez-les en lieu sûr.
 
-## Comptes de démonstration
-- `admin` / `admin123` (Administrateur)
-- `pharmacien` / `pharma123` (Pharmacien)
-- `caissier` / `caisse123` (Caissier)
-- `stock` / `stock123` (Gestionnaire de Stock)
+## Comptes
+Au premier lancement, l'application fait créer le compte administrateur ; les autres comptes se créent dans **Paramètres > Equipe & Roles**. Les anciennes installations peuvent encore avoir des comptes d'exemple (`admin` / `admin123`, etc.) : leur mot de passe doit être remplacé à la prochaine connexion.
 
-Ces comptes ne sont plus affichés sur l'écran de connexion. Changez leurs mots de passe avant toute utilisation réelle (**Paramètres > Equipe & Roles > Modifier**).
+## Base de données
+L'installateur Windows contient un MySQL réduit (`packaging/prepare-mysql.ps1`). Sur un PC neuf, la base est créée toute seule dans `%USERPROFILE%\.papaver-pharma\mysql` ; elle n'est accessible que depuis ce PC, démarre et s'arrête avec l'application. Une installation déjà reliée à un serveur MySQL garde sa configuration. Pour partager les données entre plusieurs postes, il faut un serveur MySQL commun (**Configurer MySQL**).
 
 ## Droits par rôle
 | Rôle | Peut agir sur | Peut seulement consulter |

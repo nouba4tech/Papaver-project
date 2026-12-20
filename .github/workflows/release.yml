@@ -49,6 +49,7 @@ jobs:
           New-Item -ItemType Directory -Force input, dist | Out-Null
           Copy-Item target\libs\*.jar input\
           Copy-Item target\papaver-pharma-*.jar input\papaver-pharma.jar
+          .\packaging\prepare-mysql.ps1 -Destination input\mysql
           $common = @(
             "--name", "Papaver-Pharma", "--app-version", $env:VERSION, "--vendor", "Pharmacie Papaver",
             "--description", "Gestion d'officine et point de vente",
@@ -57,6 +58,7 @@ jobs:
             "--java-options", "--enable-native-access=ALL-UNNAMED",
             "--java-options", "-Dfile.encoding=UTF-8",
             "--java-options", "-Dpapaver.version=$env:VERSION",
+            "--java-options", '-Dpapaver.mysql.home=$APPDIR/mysql',
             "--win-dir-chooser", "--win-menu", "--win-menu-group", "Papaver Pharma",
             "--win-shortcut", "--win-shortcut-prompt", "--win-per-user-install",
             "--win-upgrade-uuid", "6f1c2b7e-3d4a-4e8b-9c5f-1a2b3c4d5e6f",

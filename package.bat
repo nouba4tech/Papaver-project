@@ -53,13 +53,17 @@ rem L'outil admin des licences n'est pas livre aux clients
 if exist target\classes\com\papaver\pharma\admin rmdir /s /q target\classes\com\papaver\pharma\admin
 jar --create --file "%IN%\papaver-pharma.jar" --main-class com.papaver.pharma.Launcher -C target\classes . || exit /b 1
 for %%J in ("%DEPS:;=" "%") do copy /y %%J "%IN%\" >nul || exit /b 1
+rem MySQL livre avec l'application : copie locale si elle existe, sinon telechargement officiel
+set "MYSQL_SRC=%ProgramFiles%\MySQL\MySQL Server 8.4"
+if not exist "%MYSQL_SRC%\bin\mysqld.exe" set "MYSQL_SRC="
+powershell -NoProfile -ExecutionPolicy Bypass -File packaging\prepare-mysql.ps1 -Destination "%IN%\mysql" -Source "%MYSQL_SRC%" || exit /b 1
 
 echo [3/3] Installateur (jpackage + WiX)...
 jpackage --type exe --name "Papaver-Pharma" --app-version %VERSION% --vendor "Pharmacie Papaver" ^
   --description "Gestion d'officine et point de vente" ^
   --input "%IN%" --main-jar papaver-pharma.jar --main-class com.papaver.pharma.Launcher ^
   --icon packaging\papaver.ico ^
-  --java-options "--enable-native-access=ALL-UNNAMED" --java-options "-Dfile.encoding=UTF-8" --java-options "-Dpapaver.version=%VERSION%" ^
+  --java-options "--enable-native-access=ALL-UNNAMED" --java-options "-Dfile.encoding=UTF-8" --java-options "-Dpapaver.version=%VERSION%" --java-options "-Dpapaver.mysql.home=$APPDIR/mysql" ^
   --win-dir-chooser --win-menu --win-menu-group "Papaver Pharma" --win-shortcut --win-shortcut-prompt ^
   --win-per-user-install --win-upgrade-uuid 6f1c2b7e-3d4a-4e8b-9c5f-1a2b3c4d5e6f ^
   --dest "%B%\installer" || exit /b 1

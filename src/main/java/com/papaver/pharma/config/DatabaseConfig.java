@@ -43,6 +43,7 @@ public final class DatabaseConfig {
         private String user = "root";
         private String password = "";
         private boolean autoInit = true;
+        private boolean local;
 
         public String getHost() { return host; }
         public void setHost(String host) { this.host = host; }
@@ -54,6 +55,9 @@ public final class DatabaseConfig {
         public void setUser(String user) { this.user = user; }
         public String getPassword() { return password; }
         public void setPassword(String password) { this.password = password; }
+        /** Vrai si ce poste utilise la base livree avec l'application (voir LocalDatabase). */
+        public boolean isLocal() { return local; }
+        public void setLocal(boolean local) { this.local = local; }
         public boolean isAutoInit() { return autoInit; }
         public void setAutoInit(boolean autoInit) { this.autoInit = autoInit; }
 
@@ -70,6 +74,12 @@ public final class DatabaseConfig {
 
     public static Path getAppDir() {
         return APP_DIR;
+    }
+
+    /** Vrai si une connexion a deja ete choisie sur ce poste (fichier ou variables d'environnement). */
+    static boolean isConfigured() {
+        return Files.exists(OVERRIDE_CONFIG_PATH)
+                || System.getenv("PAPAVER_DB_HOST") != null || System.getenv("PAPAVER_DB_PORT") != null;
     }
 
     public static synchronized DbSettings loadSettings() {
@@ -100,6 +110,7 @@ public final class DatabaseConfig {
         settings.setUser(envOrProp("PAPAVER_DB_USER", props.getProperty("db.user", "root")));
         settings.setPassword(envOrProp("PAPAVER_DB_PASS", props.getProperty("db.password", "")));
         settings.setAutoInit(Boolean.parseBoolean(props.getProperty("db.autoInit", "true")));
+        settings.setLocal(Boolean.parseBoolean(props.getProperty("db.local", "false")));
         currentSettings = settings;
         return settings;
     }
@@ -113,6 +124,7 @@ public final class DatabaseConfig {
         props.setProperty("db.user", settings.getUser());
         props.setProperty("db.password", settings.getPassword() != null ? settings.getPassword() : "");
         props.setProperty("db.autoInit", String.valueOf(settings.isAutoInit()));
+        props.setProperty("db.local", String.valueOf(settings.isLocal()));
         try (OutputStream out = Files.newOutputStream(OVERRIDE_CONFIG_PATH)) {
             props.store(out, "Papaver-Pharma MySQL configuration");
         }
@@ -178,7 +190,6 @@ public final class DatabaseConfig {
             executeSqlScript(conn, "/db/schema.sql");
             applyColumnMigrations(conn);
             executeSqlScript(conn, "/db/seed.sql");
-            seedDefaultUsersIfEmpty(conn);
         }
     }
 
@@ -229,30 +240,6 @@ public final class DatabaseConfig {
             stmt.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + ddl);
         }
         LOG.info("Migration: colonne {}.{} ajoutee", table, column);
-    }
-
-    private static void seedDefaultUsersIfEmpty(Connection conn) throws SQLException {
-        try (PreparedStatement countStmt = conn.prepareStatement("SELECT COUNT(*) FROM users");
-             ResultSet rs = countStmt.executeQuery()) {
-            if (rs.next() && rs.getInt(1) > 0) {
-                return;
-            }
-        }
-        String insertSql = "INSERT INTO users (username, full_name, password_hash, role, active) VALUES (?, ?, ?, ?, 1)";
-        try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
-            insertUser(ps, "admin", "Dr. Salif Konate (Admin)", "admin123", "ADMIN");
-            insertUser(ps, "pharmacien", "Dr. Mariam Traore (Pharmacien)", "pharma123", "PHARMACIEN");
-            insertUser(ps, "caissier", "Ousmane Diop (Caissier)", "caisse123", "CAISSIER");
-            insertUser(ps, "stock", "Aicha Ndiaye (Stock)", "stock123", "GESTIONNAIRE_STOCK");
-        }
-    }
-
-    private static void insertUser(PreparedStatement ps, String username, String fullName, String rawPass, String role) throws SQLException {
-        ps.setString(1, username);
-        ps.setString(2, fullName);
-        ps.setString(3, PasswordHasher.hash(rawPass));
-        ps.setString(4, role);
-        ps.executeUpdate();
     }
 
     private static void executeSqlScript(Connection conn, String resourcePath) throws SQLException {

@@ -1,5 +1,6 @@
 package com.papaver.pharma.update;
 
+import com.papaver.pharma.config.LocalDatabase;
 import com.papaver.pharma.ui.UiUtils;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -53,6 +54,7 @@ public final class UpdateUi {
             try {
                 Path msi = service.download(release, p -> Platform.runLater(() -> bar.setProgress(p)));
                 Platform.runLater(() -> info.setText("Installation... l'application va redemarrer."));
+                LocalDatabase.stop();
                 service.launchInstallerAndRestart(msi);
                 Thread.sleep(800);
                 Platform.runLater(() -> {

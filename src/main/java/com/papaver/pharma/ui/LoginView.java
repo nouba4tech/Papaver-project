@@ -1,8 +1,11 @@
 package com.papaver.pharma.ui;
 
+import com.papaver.pharma.config.AppSession;
 import com.papaver.pharma.config.DatabaseConfig;
+import com.papaver.pharma.config.LocalDatabase;
 import com.papaver.pharma.model.User;
 import com.papaver.pharma.service.AuthService;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -23,6 +26,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.SVGPath;
+import javafx.stage.Window;
 
 import java.io.InputStream;
 import java.time.Year;
@@ -43,6 +47,7 @@ public class LoginView {
     private final Circle statusDot = new Circle(4);
     private final Label statusText = new Label("Base de données injoignable");
     private final HBox statusBar = new HBox(8);
+    private final Button firstAdminBtn = new Button("Créer le compte administrateur");
 
     // Icones Material (trace 24 x 24)
     private static final String SHIELD = "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z";
@@ -70,7 +75,10 @@ public class LoginView {
         root.add(buildFormPanel(), 1, 0);
 
         refreshDbStatus();
-        javafx.application.Platform.runLater(usernameField::requestFocus);
+        Platform.runLater(() -> {
+            usernameField.requestFocus();
+            offerFirstAdmin();
+        });
         return root;
     }
 
@@ -160,11 +168,21 @@ public class LoginView {
         dbConfigBtn.setOnAction(e -> {
             UiUtils.showDbConfigDialog();
             refreshDbStatus();
+            offerFirstAdmin();
         });
+        firstAdminBtn.getStyleClass().add("login-link");
+        firstAdminBtn.setOnAction(e -> offerFirstAdmin());
+        firstAdminBtn.setVisible(false);
+        firstAdminBtn.setManaged(false);
+        Button localDbBtn = new Button("Utiliser une base sur ce PC");
+        localDbBtn.getStyleClass().add("login-link");
+        localDbBtn.setVisible(LocalDatabase.isBundled());
+        localDbBtn.setManaged(LocalDatabase.isBundled());
+        localDbBtn.setOnAction(e -> useLocalDatabase(localDbBtn));
         statusText.getStyleClass().add("login-status-text");
         Region statusSpacer = new Region();
         HBox.setHgrow(statusSpacer, Priority.ALWAYS);
-        statusBar.getChildren().setAll(statusDot, statusText, statusSpacer, dbConfigBtn);
+        statusBar.getChildren().setAll(statusDot, statusText, statusSpacer, new VBox(2, dbConfigBtn, localDbBtn));
         statusBar.setAlignment(Pos.CENTER_LEFT);
 
         VBox form = new VBox(
@@ -179,6 +197,7 @@ public class LoginView {
                 errorLabel,
                 gap(8),
                 loginBtn,
+                firstAdminBtn,
                 gap(24),
                 statusBar);
         form.setMaxWidth(400);
@@ -214,6 +233,12 @@ public class LoginView {
         }
         try {
             Optional<User> userOpt = authService.authenticate(usernameField.getText(), passwordField.getText());
+            if (userOpt.isPresent() && AuthService.isExamplePassword(passwordField.getText())
+                    && !AccountForms.replaceExamplePassword(window(), authService, userOpt.get())) {
+                AppSession.setCurrentUser(null);
+                passwordField.clear();
+                return;
+            }
             if (userOpt.isPresent()) {
                 onLoginSuccess.accept(userOpt.get());
             } else {
@@ -224,6 +249,52 @@ public class LoginView {
         } catch (Exception ex) {
             showError("Connexion a la base impossible : " + ex.getMessage());
         }
+    }
+
+    private Window window() {
+        return usernameField.getScene() != null ? usernameField.getScene().getWindow() : null;
+    }
+
+    /** Premier lancement : aucun compte en base, on propose de creer l'administrateur. */
+    private void offerFirstAdmin() {
+        boolean needed = false;
+        try {
+            needed = DatabaseConfig.isDatabaseReachable() && authService.needsFirstAdmin();
+            if (needed && AccountForms.createFirstAdmin(window(), authService)) {
+                needed = false;
+            }
+        } catch (Exception e) {
+            showError("Lecture des comptes impossible : " + e.getMessage());
+        }
+        firstAdminBtn.setVisible(needed);
+        firstAdminBtn.setManaged(needed);
+    }
+
+    private void useLocalDatabase(Button button) {
+        if (!UiUtils.confirm("Base sur ce PC", "Ce poste utilisera sa propre base, installée avec l'application.\n\n"
+                + "Si votre officine a déjà des données sur un serveur MySQL, répondez Non : elles n'y seraient pas.")) {
+            return;
+        }
+        button.setDisable(true);
+        statusText.setText("Préparation de la base...");
+        Thread t = new Thread(() -> {
+            String error = null;
+            try {
+                LocalDatabase.use();
+                DatabaseConfig.initializeSchemaAndSeed();
+            } catch (Exception e) {
+                error = e.getMessage();
+            }
+            String result = error;
+            Platform.runLater(() -> {
+                button.setDisable(false);
+                statusText.setText("Base de données injoignable");
+                showError(result);
+                refreshDbStatus();
+                offerFirstAdmin();
+            });
+        }, "papaver-base-locale");
+        t.start();
     }
 
     private void showError(String message) {

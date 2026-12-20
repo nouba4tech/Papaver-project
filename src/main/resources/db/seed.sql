@@ -25,11 +25,6 @@ INSERT IGNORE INTO insurance_providers (id, name, code, default_coverage_percent
 (3, 'Allianz Sante Afrique', 'ALLIANZ', 85.00, '+225 27 22 44 55 66', 'sinistres@allianz.example', 1),
 (4, 'CNAM / Couverture Universelle', 'CNAM', 60.00, '+225 27 20 11 22 33', 'contact@cnam.example', 1);
 
-INSERT IGNORE INTO patients (id, full_name, phone, insurance_provider_id, policy_number, coverage_override_percent, notes) VALUES
-(1, 'Amina Diallo', '+221 77 412 88 90', 2, 'IPM-2026-8841', NULL, 'Patiente chronique - suivi tension'),
-(2, 'Kouassi Jean-Marc', '+225 07 08 45 12 33', 1, 'MUG-99402-CI', NULL, NULL),
-(3, 'Fatoumata Bamba', '+225 05 44 19 77 01', 3, 'ALZ-55109', 90.00, 'Couverture cadre 90%');
-
 INSERT IGNORE INTO storage_zones (code, name, color) VALUES
 ('A', 'Douleurs et fièvre', '#D9483B'),
 ('B', 'Paludisme', '#2E7D32'),
@@ -54,17 +49,3 @@ INSERT IGNORE INTO medications (id, barcode, commercial_name, dci, dosage, form,
 (9, '3400930006016', 'Glucophage 850 mg', 'Metformine', '850 mg', 'Comprime', 'Diabetologie', 'Biguanide', 1, 1600.00, 2500.00, 15, 1, 'H', 1),
 (10, '3400930007013', 'Ventoline 100 mcg', 'Salbutamol', '100 mcg/dose', 'Inhalateur', 'Pneumologie', 'Bronchodilatateur', 1, 2400.00, 3600.00, 10, 1, 'F', 1);
 
-INSERT IGNORE INTO stock_batches (id, medication_id, supplier_id, batch_number, auth_verification_code, auth_status, expiry_date, initial_quantity, quantity_remaining, unit_cost_base) VALUES
-(1, 1, 1, 'LOT-DOL-26A', 'AUTH-MED-9001', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 45 DAY), 50, 22, 950.00),
-(2, 1, 1, 'LOT-DOL-26B', 'AUTH-MED-9002', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 420 DAY), 120, 120, 950.00),
-(3, 2, 2, 'LOT-EFF-26A', 'AUTH-MED-9003', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 280 DAY), 60, 48, 800.00),
-(4, 3, 1, 'LOT-COA-26A', 'AUTH-MED-9004', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 25 DAY), 40, 18, 2100.00),
-(5, 3, 1, 'LOT-COA-27A', 'AUTH-MED-9005', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 365 DAY), 80, 80, 2100.00),
-(6, 4, 2, 'LOT-ART-26A', 'AUTH-MED-9006', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 300 DAY), 45, 35, 1850.00),
-(7, 5, 1, 'LOT-AUG-26A', 'AUTH-MED-9007', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 180 DAY), 30, 8, 3400.00),
-(8, 6, 3, 'LOT-CLA-26A', 'AUTH-MED-9008', 'A_VERIFIER', DATE_ADD(CURDATE(), INTERVAL 250 DAY), 50, 42, 1400.00),
-(9, 7, 1, 'LOT-AML-26A', 'AUTH-MED-9009', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 310 DAY), 30, 18, 2600.00),
-(10, 8, 2, 'LOT-SRO-26A', 'AUTH-MED-9010', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 500 DAY), 100, 85, 450.00),
-(11, 9, 1, 'LOT-GLU-26A', 'AUTH-MED-9011', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL -5 DAY), 20, 6, 1600.00),
-(12, 9, 1, 'LOT-GLU-27A', 'AUTH-MED-9012', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 390 DAY), 60, 55, 1600.00),
-(13, 10, 3, 'LOT-VEN-26A', 'AUTH-MED-9013', 'VERIFIE', DATE_ADD(CURDATE(), INTERVAL 200 DAY), 25, 7, 2400.00);

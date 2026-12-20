@@ -1,6 +1,7 @@
 package com.papaver.pharma;
 
 import com.papaver.pharma.config.DatabaseConfig;
+import com.papaver.pharma.config.LocalDatabase;
 import com.papaver.pharma.license.LicenseService;
 import com.papaver.pharma.ui.ActivationView;
 import com.papaver.pharma.ui.LoginView;
@@ -9,9 +10,13 @@ import com.papaver.pharma.update.UpdateService;
 import com.papaver.pharma.update.UpdateUi;
 import javafx.application.Platform;
 import javafx.application.Application;
+import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
+import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
@@ -40,18 +45,30 @@ public class PapaverApplication extends Application {
         } catch (Exception e) {
             LOG.warn("Chargement icone impossible: {}", e.getMessage());
         }
-        try {
-            DatabaseConfig.initializeSchemaAndSeed();
-        } catch (Exception e) {
-            LOG.warn("Initialisation MySQL differee (l'utilisateur pourra configurer la connexion au login): {}", e.getMessage());
-        }
-
         primaryStage.setTitle("Pharmacie Papaver — Gestion Officine & POS MySQL");
         primaryStage.setMinWidth(1120);
         primaryStage.setMinHeight(720);
-        showEntry();
+        Label wait = new Label("Préparation de la base de données...");
+        VBox splash = new VBox(16, new ProgressIndicator(), wait);
+        splash.setAlignment(Pos.CENTER);
+        setSceneRoot(splash, 900, 650);
         primaryStage.show();
-        checkForUpdateAsync();
+
+        // Hors du fil d'affichage : au tout premier lancement, la base se cree en quelques secondes
+        Thread t = new Thread(() -> {
+            try {
+                LocalDatabase.prepare();
+                DatabaseConfig.initializeSchemaAndSeed();
+            } catch (Exception e) {
+                LOG.warn("Initialisation MySQL differee (l'utilisateur pourra configurer la connexion au login): {}", e.getMessage());
+            }
+            Platform.runLater(() -> {
+                showEntry();
+                checkForUpdateAsync();
+            });
+        }, "papaver-demarrage");
+        t.setDaemon(true);
+        t.start();
     }
 
     /** Ecran d'activation si l'essai ou la licence est termine, sinon connexion. */
@@ -108,6 +125,7 @@ public class PapaverApplication extends Application {
     @Override
     public void stop() {
         DatabaseConfig.close();
+        LocalDatabase.stop();
     }
 
     private void loadBundledFonts() {

@@ -15,6 +15,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class AuthServiceTest {
 
+    @Test
+    void newPasswordsMustBeLongAndNotTheExamples() {
+        for (String bad : new String[]{null, "", "court", "        ", "admin123", "caisse123"}) {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> AuthService.checkNewPassword(bad));
+        }
+        AuthService.checkNewPassword("Pavot-2027");
+    }
+
     private static Set<Role> allowed(Predicate<User> right) {
         return Arrays.stream(Role.values()).filter(r -> {
             User u = new User();
