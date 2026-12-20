@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Papaver-Pharma : logiciel de gestion de pharmacie pour Windows</title>
+<meta name="description" content="Papaver-Pharma est un logiciel de gestion de pharmacie pour Windows : vente au comptoir, stocks, péremptions, caisse et assurances. Téléchargez-le et essayez-le 15 jours.">
+<link rel="canonical" href="https://nouba4tech.github.io/Papaver-project/">
+<link rel="icon" type="image/png" href="images/icone.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Papaver-Pharma : logiciel de gestion de pharmacie">
+<meta property="og:description" content="Vente au comptoir, stocks, péremptions, caisse et assurances. Application Windows, 15 jours d'essai.">
+<meta property="og:url" content="https://nouba4tech.github.io/Papaver-project/">
+<meta property="og:image" content="https://nouba4tech.github.io/Papaver-project/images/comptoir.jpg">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Papaver-Pharma","alternateName":"Papaver Pharma","applicationCategory":"BusinessApplication","operatingSystem":"Windows 10, Windows 11","inLanguage":"fr","description":"Logiciel de gestion de pharmacie : vente au comptoir, stocks, péremptions, caisse et assurances.","url":"https://nouba4tech.github.io/Papaver-project/","downloadUrl":"https://github.com/nouba4tech/Papaver-project/releases/latest","screenshot":"https://nouba4tech.github.io/Papaver-project/images/comptoir.jpg"}
+</script>
+<style>
+@font-face { font-family: Poppins; src: url(fonts/Poppins-Regular.ttf); font-weight: 400; font-display: swap; }
+@font-face { font-family: Poppins; src: url(fonts/Poppins-Bold.ttf); font-weight: 700; font-display: swap; }
+:root { --nuit: #003b50; --bleu: #004e6a; --turquoise: #00809a; --clair: #f3f9fa; --ligne: #d5e9ec; --texte: #12303b; --doux: #4a626b; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 400 17px/1.6 Poppins, "Segoe UI", sans-serif; color: var(--texte); background: #fff; }
+.cadre { width: min(1120px, 100% - 40px); margin-inline: auto; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; }
+a { color: var(--turquoise); }
+img { max-width: 100%; height: auto; display: block; }
+:focus-visible { outline: 3px solid #f0a500; outline-offset: 3px; }
+
+.haut { background: linear-gradient(150deg, var(--nuit), var(--turquoise)); color: #fff; padding: 28px 0 0; overflow: hidden; }
+.logo { background: #fff; border-radius: 12px; padding: 10px 14px; width: 210px; }
+.haut h1 { font-size: clamp(2rem, 5vw, 3.3rem); max-width: 22ch; margin-top: 48px; }
+.haut p { max-width: 54ch; font-size: 1.1rem; margin: 18px 0 28px; color: #dff1f4; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.bouton { display: inline-block; background: #fff; color: var(--bleu); font-weight: 700; text-decoration: none; padding: 15px 26px; border-radius: 10px; }
+.bouton:hover { background: #dff1f4; }
+.bouton.plein { background: var(--turquoise); color: #fff; }
+.bouton.plein:hover { background: var(--bleu); }
+.haut .discret { color: #fff; }
+.haut small { display: block; margin-top: 14px; color: #c5e3e8; font-size: .9rem; }
+.haut .ecran { margin-top: 48px; border-radius: 12px 12px 0 0; box-shadow: 0 -6px 50px rgb(0 20 30 / .45); }
+
+section { padding: 76px 0; }
+section h2 { font-size: clamp(1.5rem, 3.2vw, 2.1rem); color: var(--bleu); }
+.duo { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; }
+.duo > * { min-width: 0; }
+.duo p { color: var(--doux); }
+.duo img { border: 1px solid var(--ligne); border-radius: 10px; }
+.fonctions { background: var(--clair); }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px 44px; margin: 34px 0 0; }
+dt { font-weight: 700; color: var(--bleu); border-top: 2px solid var(--turquoise); padding-top: 12px; }
+dd { margin: 4px 0 0; color: var(--doux); }
+ol { padding-left: 1.3em; margin: 24px 0; max-width: 66ch; }
+ol li { margin-bottom: 10px; padding-left: 6px; }
+ol li::marker { font-weight: 700; color: var(--turquoise); }
+.note { border: 1px solid var(--ligne); background: var(--clair); border-radius: 10px; padding: 16px 20px; max-width: 70ch; font-size: .95rem; }
+.contact { background: var(--nuit); color: #fff; }
+.contact h2 { color: #fff; }
+.contact p { color: #c5e3e8; max-width: 60ch; }
+footer { background: var(--nuit); color: #a9cdd4; font-size: .9rem; padding: 0 0 34px; }
+footer a { color: #dff1f4; }
+@media (max-width: 800px) { .duo { grid-template-columns: 1fr; gap: 26px; } section { padding: 54px 0; } }
+</style>
+</head>
+<body>
+<header class="haut">
+  <div class="cadre">
+    <img class="logo" src="images/logo.jpg" alt="Pharmacie Papaver" width="210">
+    <h1>Papaver-Pharma, le logiciel de gestion de votre pharmacie</h1>
+    <p>Papaver-Pharma réunit la vente au comptoir, les stocks, la caisse et les assurances dans une seule application Windows. Elle s'installe sur votre ordinateur et vos données y restent.</p>
+    <div class="actions">
+      <a class="bouton" data-telecharger href="https://github.com/nouba4tech/Papaver-project/releases/latest">Télécharger pour Windows</a>
+      <a class="discret" href="#installer">Comment l'installer ?</a>
+    </div>
+    <small><span data-version></span>Windows 10 et 11, 64 bits. Essai de 15 jours.</small>
+    <img class="ecran" src="images/comptoir.jpg" alt="Écran de vente : recherche de paracétamol, avec image, emplacement, stock et prix de chaque produit" width="1500" height="900">
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="cadre duo">
+      <div>
+        <h2>Vous cherchez un produit, vous savez où il est</h2>
+        <p>Tapez un nom, une molécule ou une maladie : chaque produit sort avec son image, son prix, son stock et son emplacement dans l'officine, par exemple A-01 pour « Douleurs et fièvre ».</p>
+        <p>Si un médicament manque, l'application propose les équivalents de même molécule encore en stock.</p>
+      </div>
+      <img src="images/stocks.jpg" alt="Catalogue des médicaments avec image, emplacement, stock et prix" width="1500" height="900" loading="lazy">
+    </div>
+  </section>
+
+  <section class="fonctions">
+    <div class="cadre">
+      <h2>Ce que fait Papaver-Pharma</h2>
+      <dl>
+        <div><dt>Vente et ticket</dt><dd>Espèces, Mobile Money, carte ou assurance. Vente à la boîte ou à l'unité.</dd></div>
+        <div><dt>Péremptions</dt><dd>Les lots qui expirent en premier sortent en premier. Les lots périmés sont bloqués.</dd></div>
+        <div><dt>Alerte de stock</dt><dd>Un son et un bandeau préviennent dès qu'un produit passe sous le seuil choisi.</dd></div>
+        <div><dt>Caisse</dt><dd>Ouverture, comptage, écart et historique des clôtures.</dd></div>
+        <div><dt>Assurances</dt><dd>Part de l'assurance calculée, bordereaux et suivi des remboursements.</dd></div>
+        <div><dt>Employés</dt><dd>Chacun a son compte et ne voit que ce que son rôle permet.</dd></div>
+        <div><dt>Sauvegarde</dt><dd>Copie complète de la base, export vers Excel et Access.</dd></div>
+        <div><dt>Coupure du réseau</dt><dd>Les ventes faites hors connexion sont gardées, puis envoyées à la base.</dd></div>
+        <div><dt>Devises</dt><dd>Francs CFA, dirham, dinar, franc guinéen ou congolais, euro et dollar.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="installer">
+    <div class="cadre">
+      <h2>L'installer sur votre ordinateur</h2>
+      <ol>
+        <li>Cliquez sur <strong>Télécharger pour Windows</strong>. Si une page GitHub s'ouvre, prenez le fichier qui se termine par <strong>.exe</strong>.</li>
+        <li>Ouvrez le fichier téléchargé et suivez les étapes. Il n'y a rien d'autre à installer.</li>
+        <li>Au premier lancement, créez votre compte administrateur. L'essai de 15 jours commence.</li>
+        <li>Pour continuer ensuite, demandez votre code d'activation d'un an par WhatsApp.</li>
+      </ol>
+      <p class="note"><strong>Windows affiche « éditeur inconnu » ?</strong> L'installateur n'a pas encore de signature payante. Vérifiez que vous l'avez téléchargé depuis cette page, puis cliquez sur « Informations complémentaires » et « Exécuter quand même ».</p>
+      <p style="margin-top:28px"><a class="bouton plein" data-telecharger href="https://github.com/nouba4tech/Papaver-project/releases/latest">Télécharger pour Windows</a></p>
+    </div>
+  </section>
+
+  <section class="contact">
+    <div class="cadre">
+      <h2>Une question, ou une licence ?</h2>
+      <p>Écrivez-nous sur WhatsApp pour une démonstration, une activation ou de l'aide à l'installation.</p>
+      <div class="actions">
+        <a class="bouton" href="https://wa.me/23563521649">+235 63 52 16 49</a>
+        <a class="bouton" href="https://wa.me/23563704218">+235 63 70 42 18</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="cadre">Pharmacie Papaver. <a href="https://github.com/nouba4tech/Papaver-project/releases">Toutes les versions</a></div>
+</footer>
+
+<script>
+// Lien direct vers le dernier installateur ; sans reponse de GitHub, le lien normal reste en place.
+fetch("https://api.github.com/repos/nouba4tech/Papaver-project/releases/latest")
+  .then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(v => {
+    const exe = v.assets.find(a => a.name.endsWith(".exe"));
+    if (!exe) return;
+    document.querySelectorAll("[data-telecharger]").forEach(a => { a.href = exe.browser_download_url; });
+    document.querySelector("[data-version]").textContent =
+      "Version " + v.tag_name.replace(/^v/, "") + ", " + Math.round(exe.size / 1048576) + " Mo. ";
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>
