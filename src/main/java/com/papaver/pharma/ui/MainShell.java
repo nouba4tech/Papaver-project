@@ -427,7 +427,7 @@ public class MainShell {
         updateBanner.getChildren().clear();
         updateBanner.getStyleClass().setAll("update-banner");
         updateBanner.setAlignment(Pos.CENTER_LEFT);
-        Label label = new Label("Nouvelle version " + release.version() + " disponible (version actuelle "
+        Label label = new Label("Nouvelle version " + release.version() + " prete a installer (version actuelle "
                 + AppInfo.version() + "). Elle s'installera au prochain demarrage.");
         label.getStyleClass().add("update-banner-text");
         Region spacer = new Region();
@@ -449,7 +449,8 @@ public class MainShell {
     private void startUpdateTimer() {
         updateTimer = new Timeline(new KeyFrame(Duration.hours(6), e -> {
             Thread t = new Thread(() -> updates.findNewer()
-                    .ifPresent(r -> Platform.runLater(() -> showUpdateAvailable(r))), "papaver-update-check");
+                    .ifPresent(r -> UpdateUi.downloadInBackground(updates, r, msi -> showUpdateAvailable(r))),
+                    "papaver-update-check");
             t.setDaemon(true);
             t.start();
         }));

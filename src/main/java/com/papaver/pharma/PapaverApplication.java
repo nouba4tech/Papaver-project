@@ -100,17 +100,19 @@ public class PapaverApplication extends Application {
     }
 
     /**
-     * Au demarrage : si une nouvelle version existe, elle s'installe tout de suite tant que
+     * Au demarrage : si une nouvelle version existe, elle se telecharge en arriere-plan
+     * (l'application reste utilisable). Une fois prete, elle s'installe tout de suite si
      * personne n'est connecte ; sinon un bandeau propose de redemarrer pour l'installer.
      */
     private void checkForUpdateAsync() {
-        Thread t = new Thread(() -> updates.findNewer().ifPresent(release -> Platform.runLater(() -> {
-            if (currentShell == null) {
-                UpdateUi.installNow(primaryStage, updates, release);
-            } else {
-                currentShell.showUpdateAvailable(release);
-            }
-        })), "papaver-update-check");
+        Thread t = new Thread(() -> updates.findNewer().ifPresent(release ->
+                UpdateUi.downloadInBackground(updates, release, msi -> {
+                    if (currentShell == null) {
+                        UpdateUi.installNow(primaryStage, updates, release);
+                    } else {
+                        currentShell.showUpdateAvailable(release);
+                    }
+                })), "papaver-update-check");
         t.setDaemon(true);
         t.start();
     }

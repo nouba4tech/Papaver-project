@@ -13,10 +13,14 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.OpenOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.DoubleConsumer;
 
 /**
@@ -108,42 +112,136 @@ public final class UpdateService {
         }
     }
 
-    /** Telecharge le MSI dans le dossier temporaire et verifie son empreinte SHA-256. */
-    public Path download(Release release, DoubleConsumer progress) throws Exception {
+    /** Nombre d'essais par telechargement ; chaque essai reprend la ou le precedent s'est arrete. */
+    private static final int ATTEMPTS = 8;
+
+    /** Evite deux telechargements en meme temps (demarrage + verification periodique). */
+    private final AtomicBoolean downloading = new AtomicBoolean(false);
+
+    private static Path updateDir() throws IOException {
         Path dir = Path.of(System.getProperty("java.io.tmpdir"), "papaver-update");
         Files.createDirectories(dir);
-        Path target = dir.resolve(release.msiName());
+        return dir;
+    }
 
-        String expected = readText(release.sha256Url()).trim().split("\\s+")[0].toLowerCase();
-        HttpURLConnection c = open(release.msiUrl(), 60_000);
-        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+    /**
+     * Telecharge le MSI dans le dossier temporaire et verifie son empreinte SHA-256.
+     *
+     * <p>Le fichier est ecrit dans un ".part" : si la connexion coupe ou devient trop lente,
+     * le telechargement reprend la ou il s'etait arrete (en-tete Range), a l'essai suivant
+     * ou au prochain demarrage. Un MSI deja telecharge et verifie n'est pas retelecharge.</p>
+     */
+    public Path download(Release release, DoubleConsumer progress) throws Exception {
+        if (!downloading.compareAndSet(false, true)) {
+            throw new IOException("Un telechargement de la mise a jour est deja en cours.");
+        }
         try {
-            if (c.getResponseCode() != 200) {
-                throw new IOException("Telechargement refuse (code " + c.getResponseCode() + ")");
+            return doDownload(release, progress);
+        } finally {
+            downloading.set(false);
+        }
+    }
+
+    private Path doDownload(Release release, DoubleConsumer progress) throws Exception {
+        Path dir = updateDir();
+        Path target = dir.resolve(release.msiName());
+        Path part = dir.resolve(release.msiName() + ".part");
+
+        String expected = null;
+        IOException last = null;
+        for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
+            try {
+                if (expected == null) {
+                    expected = readText(release.sha256Url()).trim().split("\\s+")[0].toLowerCase();
+                }
+                if (Files.exists(target)) {
+                    if (sha256(target).equalsIgnoreCase(expected)) {
+                        progress.accept(1.0);
+                        return target;
+                    }
+                    Files.delete(target);
+                }
+                fetchInto(release, part, progress);
+                if (!sha256(part).equalsIgnoreCase(expected)) {
+                    Files.deleteIfExists(part);
+                    throw new IOException("Fichier de mise a jour corrompu (empreinte differente).");
+                }
+                Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
+                return target;
+            } catch (IOException e) {
+                last = e;
+                LOG.info("Telechargement de la mise a jour, essai {}/{} : {}", attempt, ATTEMPTS, e.getMessage());
+                if (attempt < ATTEMPTS) {
+                    Thread.sleep(Math.min(60_000L, 3_000L * attempt));
+                }
             }
-            long total = c.getContentLengthLong() > 0 ? c.getContentLengthLong() : release.size();
-            try (InputStream in = c.getInputStream(); OutputStream out = Files.newOutputStream(target)) {
+        }
+        throw new IOException("Telechargement interrompu (" + last.getMessage()
+                + "). Il reprendra la ou il s'est arrete au prochain demarrage.", last);
+    }
+
+    /** Ajoute au fichier partiel ce qui manque, a partir de sa taille actuelle. */
+    private static void fetchInto(Release release, Path part, DoubleConsumer progress) throws IOException {
+        long have = Files.exists(part) ? Files.size(part) : 0;
+        if (release.size() > 0 && have > release.size()) {
+            Files.delete(part);
+            have = 0;
+        }
+        if (release.size() > 0 && have == release.size()) {
+            return;
+        }
+        HttpURLConnection c = open(release.msiUrl(), 30_000);
+        if (have > 0) {
+            c.setRequestProperty("Range", "bytes=" + have + "-");
+        }
+        try {
+            int code = c.getResponseCode();
+            boolean append;
+            if (code == 206) {
+                append = true;
+            } else if (code == 200) {
+                append = false; // le serveur ignore la reprise : on repart de zero
+                have = 0;
+            } else if (code == 416) {
+                Files.deleteIfExists(part); // fichier partiel incoherent
+                throw new IOException("Reprise refusee, nouveau depart");
+            } else {
+                throw new IOException("Telechargement refuse (code " + code + ")");
+            }
+            long remaining = c.getContentLengthLong();
+            long total = remaining > 0 ? have + remaining : release.size();
+            OpenOption[] mode = append
+                    ? new OpenOption[]{StandardOpenOption.CREATE, StandardOpenOption.APPEND}
+                    : new OpenOption[]{StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE};
+            try (InputStream in = c.getInputStream(); OutputStream out = Files.newOutputStream(part, mode)) {
                 byte[] buf = new byte[64 * 1024];
-                long read = 0;
+                long read = have;
                 int n;
                 while ((n = in.read(buf)) > 0) {
                     out.write(buf, 0, n);
-                    sha.update(buf, 0, n);
                     read += n;
                     if (total > 0) {
-                        progress.accept((double) read / total);
+                        progress.accept(Math.min(1.0, (double) read / total));
                     }
                 }
             }
         } finally {
             c.disconnect();
         }
-        String actual = HexFormat.of().formatHex(sha.digest());
-        if (!actual.equalsIgnoreCase(expected)) {
-            Files.deleteIfExists(target);
-            throw new IOException("Fichier de mise a jour corrompu (empreinte differente). Reessayez plus tard.");
+    }
+
+    private static String sha256(Path file) throws IOException {
+        try (InputStream in = Files.newInputStream(file)) {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                sha.update(buf, 0, n);
+            }
+            return HexFormat.of().formatHex(sha.digest());
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
-        return target;
     }
 
     /**

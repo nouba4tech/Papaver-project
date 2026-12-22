@@ -17,14 +17,45 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.function.Consumer;
 
-/** Fenetre de progression : telechargement, installation, redemarrage. */
+/**
+ * Mise a jour cote interface.
+ *
+ * <p>Le telechargement se fait en arriere-plan, sans fenetre ({@link #downloadInBackground}) :
+ * l'application reste utilisable. La petite fenetre n'apparait que pour l'installation,
+ * qui ne dure que quelques secondes une fois le fichier pret.</p>
+ */
 public final class UpdateUi {
     private static final Logger LOG = LoggerFactory.getLogger(UpdateUi.class);
 
     private UpdateUi() {
     }
 
+    /**
+     * Telecharge la mise a jour dans un fil separe, puis appelle {@code onReady} (sur le fil JavaFX)
+     * avec le MSI verifie. En cas d'echec, rien n'est affiche : le telechargement reprendra
+     * au prochain demarrage ou a la prochaine verification.
+     */
+    public static void downloadInBackground(UpdateService service, UpdateService.Release release,
+                                            Consumer<Path> onReady) {
+        Thread t = new Thread(() -> {
+            try {
+                Path msi = service.download(release, p -> { });
+                Platform.runLater(() -> onReady.accept(msi));
+            } catch (Exception e) {
+                LOG.info("Mise a jour {} non telechargee pour l'instant : {}", release.version(), e.getMessage());
+            }
+        }, "papaver-update-download");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    /**
+     * Installe tout de suite (bouton "Mettre a jour maintenant") : telecharge ce qui manque
+     * en montrant la progression, puis installe et redemarre.
+     */
     public static void installNow(Window owner, UpdateService service, UpdateService.Release release) {
         Stage stage = new Stage(StageStyle.UTILITY);
         if (owner != null) {
@@ -53,14 +84,11 @@ public final class UpdateUi {
         Thread worker = new Thread(() -> {
             try {
                 Path msi = service.download(release, p -> Platform.runLater(() -> bar.setProgress(p)));
-                Platform.runLater(() -> info.setText("Installation... l'application va redemarrer."));
-                LocalDatabase.stop();
-                service.launchInstallerAndRestart(msi);
-                Thread.sleep(800);
                 Platform.runLater(() -> {
-                    Platform.exit();
-                    System.exit(0);
+                    bar.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
+                    info.setText("Installation... l'application va redemarrer.");
                 });
+                installAndExit(service, msi);
             } catch (Exception e) {
                 LOG.warn("Mise a jour echouee : {}", e.getMessage());
                 Platform.runLater(() -> {
@@ -74,5 +102,16 @@ public final class UpdateUi {
         }, "papaver-update");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    /** Ferme la base, lance l'installateur detache et quitte l'application. */
+    private static void installAndExit(UpdateService service, Path msi) throws Exception {
+        LocalDatabase.stop();
+        service.launchInstallerAndRestart(msi);
+        Thread.sleep(800);
+        Platform.runLater(() -> {
+            Platform.exit();
+            System.exit(0);
+        });
     }
 }
