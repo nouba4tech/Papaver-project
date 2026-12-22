@@ -23,6 +23,27 @@ class AuthServiceTest {
         AuthService.checkNewPassword("Pavot-2027");
     }
 
+    private static User account(String rawPassword, boolean active) {
+        User u = new User();
+        u.setUsername("u" + rawPassword);
+        u.setRole(Role.ADMIN);
+        u.setActive(active);
+        u.setPasswordHash(com.papaver.pharma.config.PasswordHasher.hash(rawPassword));
+        return u;
+    }
+
+    /** Base neuve ou seulement des comptes d'exemple : on propose de creer l'administrateur. */
+    @Test
+    void firstAdminIsOfferedUntilARealAccountExists() {
+        org.junit.jupiter.api.Assertions.assertTrue(AuthService.needsFirstAdmin(java.util.List.of()));
+        org.junit.jupiter.api.Assertions.assertTrue(AuthService.needsFirstAdmin(java.util.List.of(
+                account("admin123", true), account("caisse123", true))));
+        org.junit.jupiter.api.Assertions.assertTrue(AuthService.needsFirstAdmin(java.util.List.of(
+                account("Pavot-2027", false))), "un vrai compte desactive ne suffit pas");
+        assertFalse(AuthService.needsFirstAdmin(java.util.List.of(
+                account("admin123", true), account("Pavot-2027", true))));
+    }
+
     private static Set<Role> allowed(Predicate<User> right) {
         return Arrays.stream(Role.values()).filter(r -> {
             User u = new User();

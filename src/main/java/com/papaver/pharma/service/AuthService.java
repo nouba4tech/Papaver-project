@@ -9,6 +9,7 @@ import com.papaver.pharma.model.User;
 
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -44,26 +45,126 @@ public class AuthService {
         return EXAMPLE_PASSWORDS.contains(rawPassword);
     }
 
-    /** Vrai si la base n'a encore aucun compte (premier lancement). */
-    public boolean needsFirstAdmin() throws SQLException {
-        return userDao.findAll().isEmpty();
+    /** Vrai si le compte a encore un mot de passe d'exemple public. */
+    public static boolean hasExamplePassword(User user) {
+        for (String p : EXAMPLE_PASSWORDS) {
+            if (PasswordHasher.verify(p, user.getPasswordHash())) {
+                return true;
+            }
+        }
+        return false;
     }
 
+    /**
+     * Premier lancement : aucun compte actif avec un vrai mot de passe. C'est le cas d'une base
+     * neuve, mais aussi d'une base qui n'a encore que les anciens comptes d'exemple.
+     */
+    public boolean needsFirstAdmin() throws SQLException {
+        return needsFirstAdmin(userDao.findAll());
+    }
+
+    static boolean needsFirstAdmin(List<User> users) {
+        return users.stream().noneMatch(u -> u.isActive() && !hasExamplePassword(u));
+    }
+
+    /**
+     * Cree l'unique administrateur du premier lancement. Les anciens comptes d'exemple sont
+     * desactives (pas supprimes : l'historique des ventes reste) ; l'administrateur pourra les
+     * reactiver avec un nouveau mot de passe dans Parametres > Equipe & Roles.
+     */
     public void createFirstAdmin(String fullName, String username, String rawPassword) throws SQLException {
         if (fullName.isBlank() || username.isBlank()) {
             throw new IllegalArgumentException("Indiquez votre nom et un identifiant.");
         }
         checkNewPassword(rawPassword);
-        if (!needsFirstAdmin()) {
+        List<User> users = userDao.findAll();
+        if (!needsFirstAdmin(users)) {
             throw new IllegalArgumentException("Un compte existe déjà : connectez-vous.");
         }
-        User admin = new User();
-        admin.setFullName(fullName.trim());
-        admin.setUsername(username.trim());
-        admin.setPasswordHash(PasswordHasher.hash(rawPassword));
-        admin.setRole(Role.ADMIN);
-        admin.setActive(true);
-        userDao.create(admin);
+        String login = username.trim();
+        String hash = PasswordHasher.hash(rawPassword);
+        Optional<User> existing = users.stream().filter(u -> u.getUsername().equalsIgnoreCase(login)).findFirst();
+        long adminId;
+        if (existing.isPresent()) {
+            // ancien compte d'exemple ou desactive du meme nom : il devient l'administrateur
+            adminId = existing.get().getId();
+            userDao.updateRoleAndStatus(adminId, fullName.trim(), Role.ADMIN, true);
+            userDao.updatePasswordHash(adminId, hash);
+        } else {
+            User admin = new User();
+            admin.setFullName(fullName.trim());
+            admin.setUsername(login);
+            admin.setPasswordHash(hash);
+            admin.setRole(Role.ADMIN);
+            admin.setActive(true);
+            adminId = userDao.create(admin).getId();
+        }
+        for (User u : users) {
+            if (u.getId() != adminId && u.isActive()) {
+                userDao.updateRoleAndStatus(u.getId(), u.getFullName(), u.getRole(), false);
+            }
+        }
+        auditDao.recordAuditLog(adminId, login, "CREATE_ADMIN", "USER", String.valueOf(adminId),
+                "Compte administrateur du premier lancement");
+    }
+
+    // ------------------------------------------------------------------ gestion de l'equipe
+
+    /** Nouveau compte cree par l'administrateur. */
+    public User createUser(String fullName, String username, String rawPassword, Role role) throws SQLException {
+        if (fullName == null || fullName.isBlank() || username == null || username.isBlank()) {
+            throw new IllegalArgumentException("Indiquez le nom complet et l'identifiant.");
+        }
+        if (!username.trim().matches("[A-Za-z0-9._-]{3,30}")) {
+            throw new IllegalArgumentException("Identifiant : 3 à 30 caractères, lettres, chiffres, point, tiret ou souligné, sans espace.");
+        }
+        checkNewPassword(rawPassword);
+        if (userDao.findByUsername(username.trim()).isPresent()) {
+            throw new IllegalArgumentException("L'identifiant « " + username.trim() + " » est déjà utilisé.");
+        }
+        User u = new User();
+        u.setFullName(fullName.trim());
+        u.setUsername(username.trim());
+        u.setPasswordHash(PasswordHasher.hash(rawPassword));
+        u.setRole(role);
+        u.setActive(true);
+        userDao.create(u);
+        audit("CREATE_USER", u, "Compte cree (" + role.getLabel() + ")");
+        return u;
+    }
+
+    /**
+     * Modifie un compte. Il reste toujours au moins un administrateur actif ;
+     * un mot de passe vide laisse l'ancien.
+     */
+    public void updateUser(User user, String fullName, Role role, boolean active, String newRawPassword) throws SQLException {
+        if (fullName == null || fullName.isBlank()) {
+            throw new IllegalArgumentException("Indiquez le nom complet.");
+        }
+        boolean losesAdmin = user.getRole() == Role.ADMIN && user.isActive() && (role != Role.ADMIN || !active);
+        if (losesAdmin) {
+            long otherAdmins = userDao.findAll().stream()
+                    .filter(u -> u.getId() != user.getId() && u.isActive() && u.getRole() == Role.ADMIN).count();
+            if (otherAdmins == 0) {
+                throw new IllegalArgumentException("C'est le seul administrateur actif : nommez-en un autre avant.");
+            }
+        }
+        boolean newPassword = newRawPassword != null && !newRawPassword.isEmpty();
+        if (newPassword) {
+            checkNewPassword(newRawPassword);
+        }
+        userDao.updateRoleAndStatus(user.getId(), fullName.trim(), role, active);
+        if (newPassword) {
+            userDao.updatePasswordHash(user.getId(), PasswordHasher.hash(newRawPassword));
+        }
+        audit("UPDATE_USER", user, role.getLabel() + (active ? ", actif" : ", desactive")
+                + (newPassword ? ", nouveau mot de passe" : ""));
+    }
+
+    private void audit(String action, User target, String details) throws SQLException {
+        User me = AppSession.getCurrentUser();
+        auditDao.recordAuditLog(me != null ? me.getId() : null, me != null ? me.getUsername() : null,
+                action, "USER", String.valueOf(target.getId()), target.getUsername() + " : " + details);
     }
 
     public void changePassword(User user, String rawPassword) throws SQLException {
@@ -75,7 +176,7 @@ public class AuthService {
                 String.valueOf(user.getId()), "Mot de passe d'exemple remplace");
     }
 
-    static void checkNewPassword(String rawPassword) {
+    public static void checkNewPassword(String rawPassword) {
         if (rawPassword == null || rawPassword.length() < MIN_PASSWORD_LENGTH || rawPassword.isBlank()) {
             throw new IllegalArgumentException("Choisissez un mot de passe d'au moins " + MIN_PASSWORD_LENGTH + " caractères.");
         }

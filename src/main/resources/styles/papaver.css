@@ -221,11 +221,27 @@
     -fx-font-size: 11px;
 }
 .login-form-side {
+    -fx-background-color: linear-gradient(to bottom, #F4FAFB 0%, #E6F1F3 100%);
+}
+.login-card {
     -fx-background-color: #FFFFFF;
+    -fx-background-radius: 20;
+    -fx-padding: 40 46 36 46;
+    -fx-effect: dropshadow(gaussian, rgba(0, 59, 82, 0.14), 34, 0.1, 0, 10);
+}
+.login-subtitle {
+    -fx-text-fill: #5B7079;
+    -fx-font-size: 14px;
+}
+.login-form-footer {
+    -fx-text-fill: #6B8590;
+    -fx-font-size: 11px;
+    -fx-alignment: center;
+    -fx-text-alignment: center;
 }
 .login-title {
     -fx-text-fill: #0F2933;
-    -fx-font-size: 26px;
+    -fx-font-size: 30px;
     -fx-font-weight: bold;
 }
 .login-field-label {

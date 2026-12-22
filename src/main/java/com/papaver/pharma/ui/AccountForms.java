@@ -35,7 +35,9 @@ final class AccountForms {
         VBox form = new VBox(6, new Label("Votre nom"), name, new Label("Identifiant"), username,
                 new Label("Mot de passe (8 caractères au moins)"), password, new Label("Répétez le mot de passe"), again);
         return show(owner, "Créer le compte administrateur",
-                "Ce compte a tous les droits. Notez bien son mot de passe.", form, "Créer le compte",
+                "Un seul compte pour commencer : il a tous les droits. Notez bien son mot de passe.\n"
+                        + "Vous créerez ensuite les comptes de l'équipe dans Paramètres > Equipe & Roles. "
+                        + "Les anciens comptes d'exemple, s'il y en a, seront désactivés.", form, "Créer le compte",
                 () -> auth.createFirstAdmin(name.getText(), username.getText(), checked(password, again)));
     }
 

@@ -91,7 +91,7 @@ public class LoginView {
         panel.setMinWidth(0);
         panel.setAlignment(Pos.CENTER_LEFT);
 
-        StackPane logoCard = new StackPane(loadLogo(300));
+        StackPane logoCard = new StackPane(loadLogo(360));
         logoCard.getStyleClass().add("login-logo-card");
         logoCard.setMaxWidth(Region.USE_PREF_SIZE);
 
@@ -116,6 +116,10 @@ public class LoginView {
     private StackPane buildFormPanel() {
         Label title = new Label("Connexion");
         title.getStyleClass().add("login-title");
+        Label subtitle = new Label("Bienvenue ! Identifiez-vous pour accéder à la vente, aux stocks et à la caisse.");
+        subtitle.getStyleClass().add("login-subtitle");
+        subtitle.setWrapText(true);
+        subtitle.setMinHeight(Region.USE_PREF_SIZE);
         StackPane shield = new StackPane(icon(SHIELD, "login-shield"));
         shield.getStyleClass().add("login-shield-badge");
         shield.setMaxWidth(Region.USE_PREF_SIZE);
@@ -187,9 +191,11 @@ public class LoginView {
 
         VBox form = new VBox(
                 shield,
-                gap(14),
+                gap(16),
                 title,
-                gap(24),
+                gap(6),
+                subtitle,
+                gap(28),
                 fieldLabel("Identifiant"), gap(6), usernameField,
                 gap(16),
                 fieldLabel("Mot de passe"), gap(6), passwordStack,
@@ -200,16 +206,35 @@ public class LoginView {
                 firstAdminBtn,
                 gap(24),
                 statusBar);
-        form.setMaxWidth(400);
-        form.setMaxHeight(Region.USE_PREF_SIZE);
         form.setFillWidth(true);
+        form.getStyleClass().add("login-card");
+        form.setMaxWidth(500);
+        form.setMaxHeight(Region.USE_PREF_SIZE);
 
-        StackPane side = new StackPane(form);
+        Label footer = new Label(footerText());
+        footer.getStyleClass().add("login-form-footer");
+        footer.setWrapText(true);
+        footer.setMaxWidth(500);
+
+        VBox column = new VBox(18, form, footer);
+        column.setAlignment(Pos.CENTER);
+        column.setMaxWidth(500);
+        column.setMaxHeight(Region.USE_PREF_SIZE);
+
+        StackPane side = new StackPane(column);
         side.getStyleClass().add("login-form-side");
-        side.setPadding(new Insets(40, 44, 40, 44));
+        side.setPadding(new Insets(32, 40, 32, 40));
         side.setMinWidth(0);
         side.setAlignment(Pos.CENTER);
         return side;
+    }
+
+    /** "Version 1.2.2 - Contactez le support au ..." */
+    private static String footerText() {
+        String version = com.papaver.pharma.config.AppInfo.isInstalledBuild()
+                ? "Version " + com.papaver.pharma.config.AppInfo.version() : "Version de développement";
+        String support = com.papaver.pharma.config.AppInfo.supportContactLine();
+        return support == null || support.isBlank() ? version : version + "   ·   " + support;
     }
 
     private Label fieldLabel(String text) {

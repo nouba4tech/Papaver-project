@@ -1,7 +1,6 @@
 package com.papaver.pharma.ui;
 
 import com.papaver.pharma.config.AppSession;
-import com.papaver.pharma.config.PasswordHasher;
 import com.papaver.pharma.dao.SettingsAndCurrencyDao;
 import com.papaver.pharma.dao.UserDao;
 import com.papaver.pharma.model.Currency;
@@ -37,6 +36,7 @@ import java.util.List;
 public class SettingsView {
     private final SettingsAndCurrencyDao settingsDao = new SettingsAndCurrencyDao();
     private final UserDao userDao = new UserDao();
+    private final AuthService authService = new AuthService();
     private final Runnable onSettingsUpdatedCallback;
 
     private final TextField pharmacyNameF = new TextField();
@@ -152,14 +152,24 @@ public class SettingsView {
         boolean isAdmin = AppSession.getCurrentUser() != null
                 && AppSession.getCurrentUser().getRole() == Role.ADMIN;
 
-        Button addBtn = new Button("+ Nouvel Utilisateur");
+        Button addBtn = new Button("+ Nouvel utilisateur");
         addBtn.getStyleClass().add("btn-primary");
         addBtn.setDisable(!isAdmin);
         addBtn.setOnAction(e -> showCreateUserDialog());
 
         Button editBtn = new Button("Modifier");
         editBtn.getStyleClass().add("btn-secondary");
-        editBtn.disableProperty().bind(userTable.getSelectionModel().selectedItemProperty().isNull());
+        editBtn.disableProperty().bind(userTable.getSelectionModel().selectedItemProperty().isNull().or(
+                javafx.beans.binding.Bindings.createBooleanBinding(() -> !isAdmin)));
+        userTable.setRowFactory(tv -> {
+            javafx.scene.control.TableRow<User> row = new javafx.scene.control.TableRow<>();
+            row.setOnMouseClicked(ev -> {
+                if (isAdmin && ev.getClickCount() == 2 && !row.isEmpty()) {
+                    showEditUserDialog(row.getItem());
+                }
+            });
+            return row;
+        });
         editBtn.setOnAction(e -> showEditUserDialog(userTable.getSelectionModel().getSelectedItem()));
 
         TableColumn<User, String> uCol = new TableColumn<>("Identifiant");
@@ -175,7 +185,12 @@ public class SettingsView {
         userTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox.setVgrow(userTable, Priority.ALWAYS);
 
-        card.getChildren().addAll(new HBox(8, addBtn, editBtn), userTable);
+        Label hint = new Label(isAdmin
+                ? "Créez un compte par personne. Un compte désactivé ne peut plus se connecter, mais son historique reste."
+                : "Seul un administrateur peut gérer les comptes.");
+        hint.setWrapText(true);
+        hint.setStyle("-fx-text-fill: #5B7079;");
+        card.getChildren().addAll(new HBox(8, addBtn, editBtn), hint, userTable);
         return card;
     }
 
@@ -252,98 +267,119 @@ public class SettingsView {
         });
     }
 
+    private static final String ROLES_HELP = """
+            Administrateur : tous les droits, dont les paramètres et les comptes.
+            Pharmacien : tout sauf les paramètres et les comptes.
+            Caissier : vente, caisse et patients ; stocks et rapports en lecture.
+            Gestionnaire de stock : stocks et grossistes ; rapports en lecture.
+            Consultation : tableau de bord, rapports et stocks en lecture.""";
+
     private void showCreateUserDialog() {
-        Dialog<User> dialog = new Dialog<>();
-        dialog.setTitle("Nouvel Utilisateur");
-        ButtonType saveBtn = new ButtonType("Creer", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, ButtonType.CANCEL);
-
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(8);
-        grid.setPadding(new Insets(14));
-
         TextField userF = new TextField();
+        userF.setPromptText("ex. aicha.caisse");
         TextField nameF = new TextField();
         PasswordField passF = new PasswordField();
+        passF.setPromptText("8 caractères au moins");
+        PasswordField againF = new PasswordField();
         ComboBox<Role> roleBox = new ComboBox<>(FXCollections.observableArrayList(Role.values()));
         roleBox.setValue(Role.CAISSIER);
 
-        grid.addRow(0, new Label("Identifiant * :"), userF);
-        grid.addRow(1, new Label("Nom complet * :"), nameF);
-        grid.addRow(2, new Label("Mot de passe * :"), passF);
-        grid.addRow(3, new Label("Role :"), roleBox);
-        dialog.getDialogPane().setContent(grid);
-
-        dialog.getDialogPane().lookupButton(saveBtn).disableProperty().bind(passF.textProperty().isEmpty());
-        dialog.setResultConverter(bt -> {
-            if (bt == saveBtn) {
-                User u = new User();
-                u.setUsername(userF.getText().trim());
-                u.setFullName(nameF.getText().trim());
-                u.setPasswordHash(PasswordHasher.hash(passF.getText()));
-                u.setRole(roleBox.getValue());
-                u.setActive(true);
-                return u;
+        GridPane grid = userGrid();
+        grid.addRow(0, new Label("Nom complet :"), nameF);
+        grid.addRow(1, new Label("Identifiant :"), userF);
+        grid.addRow(2, new Label("Mot de passe :"), passF);
+        grid.addRow(3, new Label("Répétez :"), againF);
+        grid.addRow(4, new Label("Rôle :"), roleBox);
+        if (userDialog("Nouvel utilisateur", "Créer le compte", grid, () -> {
+            if (!passF.getText().equals(againF.getText())) {
+                throw new IllegalArgumentException("Les deux mots de passe sont différents.");
             }
-            return null;
-        });
-
-        dialog.showAndWait().ifPresent(u -> {
-            if (u.getUsername().isBlank() || u.getFullName().isBlank()) {
-                UiUtils.showError("Champs requis", "Identifiant et nom requis.");
-                return;
-            }
-            try {
-                userDao.create(u);
-                refresh();
-            } catch (Exception e) {
-                UiUtils.showError("Erreur utilisateur", e.getMessage());
-            }
-        });
+            authService.createUser(nameF.getText(), userF.getText(), passF.getText(), roleBox.getValue());
+        })) {
+            refresh();
+            UiUtils.showInfo("Compte créé", "Le compte « " + userF.getText().trim() + " » peut maintenant se connecter.");
+        }
     }
 
-    /** Role, activation et mot de passe. L'admin connecte ne peut pas se retirer ses propres droits. */
+    /** Nom, rôle, activation et mot de passe. Il reste toujours au moins un administrateur actif. */
     private void showEditUserDialog(User user) {
+        if (user == null) {
+            return;
+        }
         boolean self = AppSession.getCurrentUser().getId() == user.getId();
-        Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Modifier " + user.getUsername());
-        ButtonType saveBtn = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, ButtonType.CANCEL);
-
         TextField nameF = new TextField(user.getFullName());
         ComboBox<Role> roleBox = new ComboBox<>(FXCollections.observableArrayList(Role.values()));
         roleBox.setValue(user.getRole());
         roleBox.setDisable(self);
-        CheckBox activeBox = new CheckBox("Compte actif");
+        CheckBox activeBox = new CheckBox("Compte actif (décocher pour bloquer la connexion)");
         activeBox.setSelected(user.isActive());
         activeBox.setDisable(self);
         PasswordField passF = new PasswordField();
         passF.setPromptText("Vide = inchangé");
+        PasswordField againF = new PasswordField();
 
+        GridPane grid = userGrid();
+        grid.addRow(0, new Label("Identifiant :"), new Label(user.getUsername()));
+        grid.addRow(1, new Label("Nom complet :"), nameF);
+        grid.addRow(2, new Label("Rôle :"), roleBox);
+        grid.addRow(3, new Label("Nouveau mot de passe :"), passF);
+        grid.addRow(4, new Label("Répétez :"), againF);
+        grid.add(activeBox, 1, 5);
+        if (userDialog("Modifier " + user.getUsername(), "Enregistrer", grid, () -> {
+            if (!passF.getText().equals(againF.getText())) {
+                throw new IllegalArgumentException("Les deux mots de passe sont différents.");
+            }
+            authService.updateUser(user, nameF.getText(), roleBox.getValue(), activeBox.isSelected(), passF.getText());
+        })) {
+            refresh();
+        }
+    }
+
+    private interface UserAction {
+        void run() throws Exception;
+    }
+
+    private static GridPane userGrid() {
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(8);
-        grid.setPadding(new Insets(14));
-        grid.addRow(0, new Label("Nom complet :"), nameF);
-        grid.addRow(1, new Label("Rôle :"), roleBox);
-        grid.addRow(2, new Label("Nouveau mot de passe :"), passF);
-        grid.add(activeBox, 1, 3);
-        dialog.getDialogPane().setContent(grid);
-        dialog.getDialogPane().lookupButton(saveBtn).disableProperty().bind(nameF.textProperty().isEmpty());
+        return grid;
+    }
 
-        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != saveBtn) {
-            return;
-        }
-        try {
-            userDao.updateRoleAndStatus(user.getId(), nameF.getText().trim(), roleBox.getValue(), activeBox.isSelected());
-            if (!passF.getText().isEmpty()) {
-                userDao.updatePasswordHash(user.getId(), PasswordHasher.hash(passF.getText()));
+    /** Fenetre de compte : l'erreur s'affiche dans la fenetre, qui reste ouverte pour corriger. */
+    private boolean userDialog(String title, String okText, GridPane grid, UserAction action) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle(title);
+        ButtonType ok = new ButtonType(okText, ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(ok, ButtonType.CANCEL);
+        Label help = new Label(ROLES_HELP);
+        help.setWrapText(true);
+        help.setStyle("-fx-text-fill: #5B7079; -fx-font-size: 11px;");
+        Label error = new Label();
+        error.getStyleClass().add("login-error");
+        error.setWrapText(true);
+        error.setMaxWidth(Double.MAX_VALUE);
+        error.setVisible(false);
+        error.setManaged(false);
+        VBox box = new VBox(12, grid, help, error);
+        box.setPadding(new Insets(16));
+        box.setPrefWidth(470);
+        dialog.getDialogPane().setContent(box);
+        dialog.getDialogPane().getStylesheets().add(
+                java.util.Objects.requireNonNull(getClass().getResource("/styles/papaver.css")).toExternalForm());
+        javafx.scene.control.Button okButton = (javafx.scene.control.Button) dialog.getDialogPane().lookupButton(ok);
+        okButton.addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
+            try {
+                action.run();
+            } catch (Exception ex) {
+                error.setText(ex.getMessage());
+                error.setVisible(true);
+                error.setManaged(true);
+                dialog.getDialogPane().getScene().getWindow().sizeToScene();
+                e.consume();
             }
-            refresh();
-        } catch (Exception e) {
-            UiUtils.showError("Erreur utilisateur", e.getMessage());
-        }
+        });
+        return dialog.showAndWait().orElse(ButtonType.CANCEL) == ok;
     }
 
     public void refresh() {
