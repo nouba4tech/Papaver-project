@@ -164,8 +164,16 @@ public class InventoryView {
         starterBtn.setVisible(offerStarter);
         starterBtn.setManaged(offerStarter);
 
-        HBox bar = new HBox(8, medSearchField, zoneFilter, addBtn, editBtn, starterBtn);
-        for (Button b : List.of(addBtn, editBtn, starterBtn)) {
+        Button photosBtn = new Button("Importer des photos");
+        photosBtn.getStyleClass().add("btn-secondary");
+        photosBtn.setDisable(!canEdit);
+        photosBtn.setTooltip(new javafx.scene.control.Tooltip(
+                "Choisissez un dossier de photos nommees d'apres le produit (Doliprane 1000 mg.jpg) "
+                        + "ou son code-barres (3400930001011.jpg). Elles sont nettoyees et associees d'un coup."));
+        photosBtn.setOnAction(e -> importPhotos(photosBtn));
+
+        HBox bar = new HBox(8, medSearchField, zoneFilter, addBtn, editBtn, photosBtn, starterBtn);
+        for (Button b : List.of(addBtn, editBtn, photosBtn, starterBtn)) {
             b.setMinWidth(Region.USE_PREF_SIZE);
         }
 
@@ -348,7 +356,7 @@ public class InventoryView {
             File file = chooser.showOpenDialog(dialog.getDialogPane().getScene().getWindow());
             if (file != null) {
                 try {
-                    photo[0] = ProductImages.toJpeg(file);
+                    photo[0] = PhotoImport.cleanToJpeg(file);
                     preview.setImage(new Image(new ByteArrayInputStream(photo[0])));
                 } catch (Exception ex) {
                     UiUtils.showError("Photo illisible", ex.getMessage());
@@ -359,7 +367,12 @@ public class InventoryView {
         removePhoto.getStyleClass().add("btn-secondary");
         removePhoto.setOnAction(e -> {
             photo[0] = new byte[0];
-            preview.setImage(existing != null ? ProductImages.drawn(existing) : null);
+            if (existing == null) {
+                preview.setImage(null);
+            } else {
+                Image livree = ProductImages.bundled(existing);
+                preview.setImage(livree != null ? livree : ProductImages.drawn(existing));
+            }
         });
         VBox photoBox = new VBox(10, preview, choosePhoto, removePhoto);
         photoBox.setPadding(new Insets(14));
@@ -531,6 +544,77 @@ public class InventoryView {
                 UiUtils.showError("Erreur controle", e.getMessage());
             }
         });
+    }
+
+    /** Importe toutes les photos d'un dossier, nettoyees, en arriere-plan. */
+    private void importPhotos(Button owner) {
+        javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
+        chooser.setTitle("Dossier des photos de produits");
+        File dir = chooser.showDialog(owner.getScene().getWindow());
+        if (dir == null) {
+            return;
+        }
+        File[] files = dir.listFiles(PhotoImport::isImage);
+        if (files == null || files.length == 0) {
+            UiUtils.showInfo("Importer des photos", "Aucune image JPG, PNG, BMP ou GIF dans ce dossier.");
+            return;
+        }
+        owner.setDisable(true);
+        String label = owner.getText();
+        owner.setText("Import en cours...");
+        Thread t = new Thread(() -> {
+            PhotoImport.Result result;
+            try {
+                List<Medication> meds = medDao.searchMedications("", false);
+                int imported = 0;
+                List<String> unmatched = new ArrayList<>();
+                List<String> failed = new ArrayList<>();
+                java.util.Arrays.sort(files);
+                for (File f : files) {
+                    Optional<Medication> m = PhotoImport.match(meds, PhotoImport.baseName(f));
+                    if (m.isEmpty()) {
+                        unmatched.add(f.getName());
+                        continue;
+                    }
+                    try {
+                        medDao.savePhoto(m.get().getId(), PhotoImport.cleanToJpeg(f));
+                        ProductImages.forget(m.get().getId());
+                        imported++;
+                    } catch (Exception ex) {
+                        failed.add(f.getName() + " (" + ex.getMessage() + ")");
+                    }
+                }
+                result = new PhotoImport.Result(imported, unmatched, failed);
+            } catch (Exception ex) {
+                javafx.application.Platform.runLater(() -> {
+                    owner.setText(label);
+                    owner.setDisable(false);
+                    UiUtils.showError("Importer des photos", ex.getMessage());
+                });
+                return;
+            }
+            PhotoImport.Result r = result;
+            javafx.application.Platform.runLater(() -> {
+                owner.setText(label);
+                owner.setDisable(false);
+                refresh();
+                StringBuilder msg = new StringBuilder(r.imported() + " photo(s) importee(s) et nettoyee(s).");
+                if (!r.unmatched().isEmpty()) {
+                    msg.append("\n\nSans produit correspondant (renommez-les comme le produit ou son code-barres) :\n");
+                    r.unmatched().stream().limit(15).forEach(n -> msg.append("  - ").append(n).append('\n'));
+                    if (r.unmatched().size() > 15) {
+                        msg.append("  ... et ").append(r.unmatched().size() - 15).append(" autre(s)\n");
+                    }
+                }
+                if (!r.failed().isEmpty()) {
+                    msg.append("\nIllisibles :\n");
+                    r.failed().stream().limit(10).forEach(n -> msg.append("  - ").append(n).append('\n'));
+                }
+                UiUtils.showInfo("Importer des photos", msg.toString().trim());
+            });
+        }, "papaver-import-photos");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void refreshMedications() {

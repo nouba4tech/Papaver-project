@@ -25,14 +25,7 @@ import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 
-import javax.imageio.ImageIO;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -43,7 +36,6 @@ import java.util.Map;
 final class ProductImages {
     private static final double W = 320;
     private static final double H = 240;
-    private static final int PHOTO_MAX = 480;
 
     private static final MedicationAndBatchDao DAO = new MedicationAndBatchDao();
     private static final Map<Long, Entry> CACHE = new HashMap<>();
@@ -72,34 +64,37 @@ final class ProductImages {
             }
         }
         if (image == null || image.isError()) {
+            image = bundled(m);
+        }
+        if (image == null || image.isError()) {
             image = drawn(m);
         }
         CACHE.put(m.getId(), new Entry(key, image));
         return image;
     }
 
-    static void forget(long medicationId) {
-        CACHE.remove(medicationId);
+    /**
+     * Photo reelle livree avec l'application (images sous licence libre, voir
+     * /catalogue/images/CREDITS.txt), retrouvee par le nom commercial du produit.
+     */
+    static Image bundled(Medication m) {
+        String name = m.getCommercialName();
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        var url = ProductImages.class.getResource("/catalogue/images/" + slug(name) + ".jpg");
+        return url == null ? null : new Image(url.toExternalForm());
     }
 
-    /** Photo choisie par l'utilisateur, reduite et convertie en JPEG pour rester legere en base. */
-    static byte[] toJpeg(File file) throws IOException {
-        BufferedImage src = ImageIO.read(file);
-        if (src == null) {
-            throw new IOException("Ce fichier n'est pas une image JPG, PNG, BMP ou GIF.");
-        }
-        double ratio = Math.min(1, (double) PHOTO_MAX / Math.max(src.getWidth(), src.getHeight()));
-        int w = Math.max(1, (int) Math.round(src.getWidth() * ratio));
-        int h = Math.max(1, (int) Math.round(src.getHeight() * ratio));
-        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = out.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g.drawImage(src, 0, 0, w, h, java.awt.Color.WHITE, null);
-        g.dispose();
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        ImageIO.write(out, "jpg", bytes);
-        return bytes.toByteArray();
+    /** "Doliprane 1000 mg" -> "doliprane-1000-mg" (accents retires). */
+    static String slug(String name) {
+        String s = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase();
+        return s.replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+    }
+
+    static void forget(long medicationId) {
+        CACHE.remove(medicationId);
     }
 
     // ------------------------------------------------------------------ boite dessinee

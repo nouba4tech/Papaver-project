@@ -1,0 +1,18 @@
+Photos de produits livrees avec Papaver-Pharma
+==============================================
+Ces photos viennent de Wikimedia Commons, sous licence libre. Elles ont ete
+detourees (fond blanc), recadrees et reduites. Les versions modifiees sous
+CC BY-SA 4.0 restent sous la meme licence CC BY-SA 4.0.
+Les noms de produits et les marques appartiennent a leurs proprietaires.
+
+doliprane-1000-mg.jpg
+  Original : https://commons.wikimedia.org/wiki/File:Doliprane.jpg
+  Auteur : Ptyx - Licence : CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+
+spasfon-80-mg.jpg
+  Original : https://commons.wikimedia.org/wiki/File:Spasfon-LYOC_phloroglucinol_80mg.jpg
+  Auteur : Torfanomazine - Licence : CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+duphalac-10-g-15-ml.jpg
+  Original : https://commons.wikimedia.org/wiki/File:Duphalac_200_ml.jpg
+  Auteur : Pavel Dusek - Licence : CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
