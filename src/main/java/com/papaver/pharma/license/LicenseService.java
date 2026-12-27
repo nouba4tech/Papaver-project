@@ -161,7 +161,7 @@ public final class LicenseService {
         try {
             Files.createDirectories(file.getParent());
             try (OutputStream out = Files.newOutputStream(file)) {
-                p.store(out, "Papaver-Pharma");
+                p.store(out, "IddoPharm");
             }
         } catch (Exception e) {
             LOG.warn("Ecriture licence (fichier) impossible: {}", e.getMessage());

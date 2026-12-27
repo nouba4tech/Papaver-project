@@ -1,4 +1,4 @@
-# Papaver-Pharma (JavaFX + MySQL)
+# IddoPharm (JavaFX + MySQL)
 
 Plateforme Desktop de gestion d'officine pharmaceutique (inspirée de l'écosystème Meditect en Afrique), développée en **Java (JavaFX)** avec persistance **MySQL 8+**.
 
@@ -90,10 +90,10 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-Le workflow GitHub Actions `.github/workflows/release.yml` compile, lance les tests, construit `Papaver-Pharma-1.2.0.exe` (première installation) et `Papaver-Pharma-1.2.0.msi` (utilisé par la mise à jour automatique, avec son empreinte SHA-256) puis crée la Release. Le dépôt doit rester **public** pour que les postes puissent télécharger les mises à jour.
+Le workflow GitHub Actions `.github/workflows/release.yml` compile, lance les tests, construit `IddoPharm-1.2.0.exe` (première installation) et `IddoPharm-1.2.0.msi` (utilisé par la mise à jour automatique, avec son empreinte SHA-256) puis crée la Release. Le dépôt doit rester **public** pour que les postes puissent télécharger les mises à jour.
 
 ## Licence : essai de 15 jours puis activation annuelle
-- À la première utilisation, Papaver-Pharma fonctionne **15 jours** en version d'essai (bandeau orange avec le nombre de jours restants).
+- À la première utilisation, IddoPharm fonctionne **15 jours** en version d'essai (bandeau orange avec le nombre de jours restants).
 - Ensuite, l'écran d'activation remplace la connexion. Il affiche l'**identifiant du poste** (ex. `908H-Q9YQ-N0GP`) que le client communique au support.
 - Le code d'activation est valable **1 an** (date de fin incluse dans le code), uniquement sur ce poste. 30 jours avant la fin, un bandeau invite à renouveler.
 - Les données ne sont jamais supprimées : seule l'utilisation est bloquée jusqu'à l'activation.
@@ -110,7 +110,7 @@ Les codes sont signés avec une clé privée Ed25519 conservée **uniquement** s
 Normalement inutile : GitHub construit l'installateur à chaque version (voir plus haut). Pour un test local :
 1. Prérequis : JDK 21+ (fournit `jpackage`) et **WiX Toolset 3.14**. Il suffit de décompresser `wix314-binaries.zip` (publié sur https://github.com/wixtoolset/wix3/releases) dans `%USERPROFILE%\tools\wix314`, ou de définir `WIX_HOME` vers ce dossier.
 2. Lancez `package.bat` (ou `package.bat 1.1.0` pour une autre version).
-3. L'installateur est généré dans `dist-build\installer\Papaver-Pharma-<version>.exe`. Java et MySQL y sont intégrés : il n'y a rien d'autre à installer sur le poste.
+3. L'installateur est généré dans `dist-build\installer\IddoPharm-<version>.exe`. Java et MySQL y sont intégrés : il n'y a rien d'autre à installer sur le poste.
 
 L'installation se fait pour l'utilisateur courant (sans droits administrateur), avec un raccourci dans le menu Démarrer et, au choix, sur le Bureau. Pour une mise à jour, générez une version supérieure et installez-la par-dessus : l'ancienne est remplacée.
 

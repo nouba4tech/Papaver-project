@@ -1,4 +1,4 @@
--- Schema MySQL 8+ pour Papaver-Pharma
+-- Schema MySQL 8+ pour IddoPharm
 
 CREATE TABLE IF NOT EXISTS currencies (
     code VARCHAR(10) PRIMARY KEY,

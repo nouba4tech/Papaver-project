@@ -66,16 +66,16 @@ public class DashboardView {
         GridPane kpiGrid = new GridPane();
         kpiGrid.setHgap(14);
         kpiGrid.setVgap(14);
-        kpiGrid.add(createKpiCard("Chiffre d'affaires (Jour)", kpiTodayRev, "#0097A7"), 0, 0);
-        kpiGrid.add(createKpiCard("Chiffre d'affaires (Mois)", kpiMonthRev, "#004E6A"), 1, 0);
-        kpiGrid.add(createKpiCard("Tiers-Payant / Assurances (Jour)", kpiTodayInsurance, "#0284C7"), 2, 0);
-        VBox alertsCard = createKpiCard("Alertes Stock & Peremptions", kpiAlerts, "#E53935");
+        kpiGrid.add(createKpiCard("Chiffre d'affaires (Jour)", kpiTodayRev, "#0B6E4F"), 0, 0);
+        kpiGrid.add(createKpiCard("Chiffre d'affaires (Mois)", kpiMonthRev, "#12304A"), 1, 0);
+        kpiGrid.add(createKpiCard("Tiers-Payant / Assurances (Jour)", kpiTodayInsurance, "#B26F0C"), 2, 0);
+        VBox alertsCard = createKpiCard("Alertes Stock & Peremptions", kpiAlerts, "#C93C3C");
         kpiAlertsDetail.getStyleClass().add("kpi-label");
         alertsCard.getChildren().add(kpiAlertsDetail);
         kpiGrid.add(alertsCard, 3, 0);
         boolean seesFinance = AuthService.canManageFinance(AppSession.getCurrentUser());
         if (seesFinance) {
-            kpiGrid.add(createKpiCard("Valeur du stock (cout d'achat)", kpiStockValue, "#0F766E"), 4, 0);
+            kpiGrid.add(createKpiCard("Valeur du stock (cout d'achat)", kpiStockValue, "#0B6E4F"), 4, 0);
         }
 
         VBox paymentCard = new VBox(8);

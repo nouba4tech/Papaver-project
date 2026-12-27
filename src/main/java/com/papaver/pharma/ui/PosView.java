@@ -21,6 +21,9 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.Region;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -81,7 +84,7 @@ public class PosView {
         title.getStyleClass().add("page-title");
 
         SplitPane split = new SplitPane();
-        split.setDividerPositions(0.54);
+        split.setDividerPositions(0.59);
         VBox.setVgrow(split, Priority.ALWAYS);
 
         VBox leftPane = buildCatalogPane();
@@ -125,7 +128,7 @@ public class PosView {
 
         VBox eqBox = new VBox(6);
         eqBox.getStyleClass().add("product-card");
-        equivalentsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #475569;");
+        equivalentsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #5C6F80;");
         eqBox.getChildren().addAll(productCard, equivalentsLabel, equivalentsButtons);
 
         box.getChildren().addAll(searchBar, catalogTable, eqBox);
@@ -135,18 +138,18 @@ public class PosView {
     private void setupCatalogTable() {
         TableColumn<Medication, Medication> nameCol = ProductImages.productColumn("Medicament");
         nameCol.setPrefWidth(250);
-        nameCol.setMinWidth(200);
+        nameCol.setMinWidth(220);
 
         TableColumn<Medication, String> dciCol = new TableColumn<>("DCI / Dosage");
         dciCol.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().getDci() + (c.getValue().getDosage() != null ? " " + c.getValue().getDosage() : "")));
         dciCol.setPrefWidth(180);
-        dciCol.setMinWidth(120);
+        dciCol.setMinWidth(50);
 
         TableColumn<Medication, String> stockCol = new TableColumn<>("Stock");
         stockCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getStockLabel()));
         stockCol.setPrefWidth(100);
-        stockCol.setMinWidth(85);
+        stockCol.setMinWidth(60);
 
         TableColumn<Medication, String> priceCol = new TableColumn<>("Prix");
         priceCol.setCellValueFactory(c -> new SimpleStringProperty(
@@ -154,7 +157,7 @@ public class PosView {
                         + (c.getValue().isSellableByUnit()
                         ? " | " + currencyService.formatBase(c.getValue().effectiveUnitPriceBase()) + "/u" : "")));
         priceCol.setPrefWidth(150);
-        priceCol.setMinWidth(105);
+        priceCol.setMinWidth(85);
 
         TableColumn<Medication, Void> actionCol = new TableColumn<>("Action");
         actionCol.setPrefWidth(150);
@@ -203,7 +206,8 @@ public class PosView {
         cartTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 15px;");
 
         setupCartTable();
-        cartTable.setPrefHeight(210);
+        cartTable.setPrefHeight(150);
+        cartTable.setMinHeight(110);
         VBox.setVgrow(cartTable, Priority.ALWAYS);
 
         GridPane form = new GridPane();
@@ -220,6 +224,7 @@ public class PosView {
 
         Button clearInsBtn = new Button("Sans");
         clearInsBtn.getStyleClass().add("btn-secondary");
+        clearInsBtn.setMinWidth(Region.USE_PREF_SIZE);
         clearInsBtn.setOnAction(e -> {
             patientCombo.getSelectionModel().clearSelection();
             insuranceCombo.getSelectionModel().clearSelection();
@@ -259,6 +264,12 @@ public class PosView {
         HBox paidBox = new HBox(6, amountPaidField, exactBtn);
         HBox.setHgrow(amountPaidField, Priority.ALWAYS);
 
+        ColumnConstraints labelColumn = new ColumnConstraints();
+        labelColumn.setMinWidth(Region.USE_PREF_SIZE);
+        ColumnConstraints fieldColumn = new ColumnConstraints();
+        fieldColumn.setHgrow(Priority.ALWAYS);
+        fieldColumn.setMinWidth(0);
+        form.getColumnConstraints().addAll(labelColumn, fieldColumn);
         form.addRow(0, new Label("Patient :"), patientCombo);
         form.addRow(1, new Label("Assurance :"), insBox);
         form.addRow(2, new Label("Couverture (%) :"), coverageField);
@@ -269,8 +280,8 @@ public class PosView {
         form.addRow(7, new Label("Montant recu :"), paidBox);
 
         VBox totalsBox = new VBox(4);
-        totalsBox.setStyle("-fx-background-color: #F8FAFC; -fx-padding: 10; -fx-background-radius: 6;");
-        patientDueLbl.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0097A7;");
+        totalsBox.setStyle("-fx-background-color: #F5F8F7; -fx-padding: 10; -fx-background-radius: 6;");
+        patientDueLbl.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0B6E4F;");
         totalsBox.getChildren().addAll(
                 rowSummary("Sous-total :", subtotalLbl),
                 rowSummary("Part Assurance :", insuranceLbl),
@@ -295,7 +306,15 @@ public class PosView {
 
         actions.getChildren().addAll(clearCartBtn, validateBtn);
 
-        box.getChildren().addAll(cartTitle, cartTable, new Separator(), form, totalsBox, actions);
+        // Sur un petit ecran, le detail defile ; les boutons d'encaissement restent toujours visibles.
+        VBox details = new VBox(10, cartTable, new Separator(), form);
+        ScrollPane scroll = new ScrollPane(details);
+        scroll.getStyleClass().add("plain-scroll");
+        scroll.setFitToWidth(true);
+        scroll.setFitToHeight(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        box.getChildren().addAll(cartTitle, scroll, totalsBox, actions);
         return box;
     }
 

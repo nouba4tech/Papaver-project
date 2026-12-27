@@ -299,7 +299,7 @@ public final class LocalDatabase {
         p.setProperty("port", String.valueOf(port));
         p.setProperty("password", password);
         try (OutputStream out = Files.newOutputStream(ACCESS)) {
-            p.store(out, "Base Papaver-Pharma de ce PC - ne pas supprimer");
+            p.store(out, "Base IddoPharm de ce PC - ne pas supprimer");
         }
     }
 

@@ -189,7 +189,7 @@ public class SettingsView {
                 ? "Créez un compte par personne. Un compte désactivé ne peut plus se connecter, mais son historique reste."
                 : "Seul un administrateur peut gérer les comptes.");
         hint.setWrapText(true);
-        hint.setStyle("-fx-text-fill: #5B7079;");
+        hint.setStyle("-fx-text-fill: #5C6F80;");
         card.getChildren().addAll(new HBox(8, addBtn, editBtn), hint, userTable);
         return card;
     }
@@ -354,7 +354,7 @@ public class SettingsView {
         dialog.getDialogPane().getButtonTypes().addAll(ok, ButtonType.CANCEL);
         Label help = new Label(ROLES_HELP);
         help.setWrapText(true);
-        help.setStyle("-fx-text-fill: #5B7079; -fx-font-size: 11px;");
+        help.setStyle("-fx-text-fill: #5C6F80; -fx-font-size: 11px;");
         Label error = new Label();
         error.getStyleClass().add("login-error");
         error.setWrapText(true);

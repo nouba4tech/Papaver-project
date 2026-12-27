@@ -24,7 +24,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.Separator;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -37,6 +37,9 @@ import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
 import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -123,62 +126,84 @@ public class MainShell {
     }
 
     private VBox buildSidebar() {
-        VBox sidebar = new VBox(6);
+        VBox sidebar = new VBox(8);
         sidebar.getStyleClass().add("sidebar");
-        sidebar.setPrefWidth(235);
+        sidebar.setPrefWidth(238);
+        sidebar.setMinWidth(238);
 
-        VBox logoCard = new VBox(6);
-        logoCard.setAlignment(Pos.CENTER);
-        logoCard.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 8; -fx-padding: 6;");
-        try (InputStream in = getClass().getResourceAsStream("/images/papaver-logo.jpg")) {
+        HBox logo = new HBox();
+        logo.setAlignment(Pos.CENTER);
+        try (InputStream in = getClass().getResourceAsStream("/images/iddopharm-wordmark.png")) {
             if (in != null) {
                 ImageView iv = new ImageView(new Image(in));
-                iv.setFitWidth(196);
+                iv.setFitWidth(200);
                 iv.setPreserveRatio(true);
                 iv.setSmooth(true);
-                logoCard.getChildren().add(iv);
+                logo.getChildren().add(iv);
             }
         } catch (Exception ignored) {
         }
 
-        Label brand = new Label("PHARMACIE PAPAVER");
-        brand.getStyleClass().add("brand-title");
-        Label sub = new Label("Dr NGUEYANOUBA K. IDDO");
-        sub.getStyleClass().add("brand-subtitle");
-
         User user = AppSession.getCurrentUser();
         boolean sells = AuthService.canSell(user);
-        VBox nav = new VBox(6);
-        addNav(nav, sells, "Point de vente", posView::createView);
-        addNav(nav, sells, "Caisse", cashRegisterView::createView);
-        addNav(nav, true, "Tableau de bord", dashboardView::createView);
-        addNav(nav, true, "Rapports", reportsView::createView);
-        inventoryButton = addNav(nav, true, "Stocks", inventoryView::createView);
-        addNav(nav, sells, "Patients et assurances", patientsInsuranceView::createView);
-        addNav(nav, AuthService.canManageInventory(user), "Grossistes et commandes", suppliersOrdersView::createView);
-        addNav(nav, sells, "Historique des ventes", salesHistoryView::createView);
-        addNav(nav, AuthService.canManageSettings(user), "Paramètres", settingsView::createView);
+        VBox nav = new VBox(2);
+        addSection(nav, sells, "VENTE");
+        addNav(nav, sells, "Point de vente", Icons.CART, posView::createView);
+        addNav(nav, sells, "Caisse", Icons.CASH, cashRegisterView::createView);
+        addNav(nav, sells, "Historique des ventes", Icons.HISTORY, salesHistoryView::createView);
+        addNav(nav, sells, "Patients et assurances", Icons.PEOPLE, patientsInsuranceView::createView);
+        addSection(nav, true, "GESTION");
+        addNav(nav, true, "Tableau de bord", Icons.DASHBOARD, dashboardView::createView);
+        inventoryButton = addNav(nav, true, "Stocks", Icons.BOX, inventoryView::createView);
+        addNav(nav, AuthService.canManageInventory(user), "Grossistes", Icons.TRUCK,
+                suppliersOrdersView::createView);
+        addNav(nav, true, "Rapports", Icons.CHART, reportsView::createView);
+        addSection(nav, AuthService.canManageSettings(user), "ADMINISTRATION");
+        addNav(nav, AuthService.canManageSettings(user), "Paramètres", Icons.SETTINGS, settingsView::createView);
 
-        VBox spacer = new VBox();
-        VBox.setVgrow(spacer, Priority.ALWAYS);
+        // Le menu defile si la fenetre est trop basse : le compte et la deconnexion restent visibles.
+        ScrollPane scroll = new ScrollPane(nav);
+        scroll.getStyleClass().add("sidebar-scroll");
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        Label userLbl = new Label(user != null ? user.getFullName() : "");
-        userLbl.setStyle("-fx-text-fill: #FFFFFF; -fx-font-weight: bold; -fx-font-size: 12px;");
-        userLbl.setWrapText(true);
+        String name = user != null ? user.getFullName() : "";
+        Label avatar = new Label(initials(name));
+        avatar.getStyleClass().add("user-avatar");
+        Label userLbl = new Label(name);
+        userLbl.getStyleClass().add("user-name");
+        userLbl.setTooltip(tooltip(name));
         Label roleLbl = new Label(user != null ? user.getRole().getLabel() : "");
-        roleLbl.setStyle("-fx-text-fill: #A7F3D0; -fx-font-size: 11px;");
+        roleLbl.getStyleClass().add("user-role");
+        VBox who = new VBox(userLbl, roleLbl);
+        who.setMinWidth(0);
+        HBox identity = new HBox(10, avatar, who);
+        identity.setAlignment(Pos.CENTER_LEFT);
 
-        Button logoutBtn = new Button("Deconnexion");
-        logoutBtn.getStyleClass().add("btn-secondary");
+        Button logoutBtn = new Button("Déconnexion", Icons.of(Icons.LOGOUT, "nav-icon"));
         logoutBtn.setMaxWidth(Double.MAX_VALUE);
         logoutBtn.setOnAction(e -> logout());
+        VBox userCard = new VBox(10, identity, logoutBtn);
+        userCard.getStyleClass().add("user-card");
 
-        sidebar.getChildren().addAll(
-                logoCard, brand, sub, new Separator(),
-                nav,
-                spacer, new Separator(), userLbl, roleLbl, logoutBtn
-        );
+        sidebar.getChildren().addAll(logo, scroll, userCard);
         return sidebar;
+    }
+
+    private static String initials(String name) {
+        String[] parts = name.trim().split("\\s+");
+        String first = parts[0].isEmpty() ? "?" : parts[0].substring(0, 1);
+        String last = parts.length > 1 ? parts[parts.length - 1].substring(0, 1) : "";
+        return (first + last).toUpperCase(Locale.FRENCH);
+    }
+
+    private void addSection(VBox nav, boolean allowed, String text) {
+        if (allowed) {
+            Label l = new Label(text);
+            l.getStyleClass().add("nav-section");
+            nav.getChildren().add(l);
+        }
     }
 
     private void logout() {
@@ -198,7 +223,11 @@ public class MainShell {
         bar.getStyleClass().add("topbar");
         bar.setAlignment(Pos.CENTER_LEFT);
 
-        pharmacyHeaderLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #004E6A;");
+        pharmacyHeaderLabel.getStyleClass().add("topbar-title");
+        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH));
+        Label date = new Label(today.substring(0, 1).toUpperCase(Locale.FRENCH) + today.substring(1));
+        date.getStyleClass().add("topbar-date");
+        VBox heading = new VBox(pharmacyHeaderLabel, date);
 
         HBox spacer = new HBox();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -220,7 +249,7 @@ public class MainShell {
                 + "et envoyees automatiquement des que la connexion revient."));
 
         bar.getChildren().addAll(
-                pharmacyHeaderLabel, spacer,
+                heading, spacer,
                 new Label("Devise :"), currencyQuickCombo,
                 statusPill
         );
@@ -228,8 +257,8 @@ public class MainShell {
     }
 
     /** Ajoute une entree de menu ; un ecran interdit au role connecte n'apparait pas du tout. */
-    private Button addNav(VBox nav, boolean allowed, String text, Supplier<Parent> view) {
-        Button b = new Button(text);
+    private Button addNav(VBox nav, boolean allowed, String text, String icon, Supplier<Parent> view) {
+        Button b = new Button(text, Icons.of(icon, "nav-icon"));
         b.getStyleClass().add("nav-button");
         b.setOnAction(e -> {
             navButtons.forEach(nb -> nb.getStyleClass().remove("nav-button-active"));
@@ -259,7 +288,7 @@ public class MainShell {
                         currencyQuickCombo.setValue(c);
                     });
         } catch (Exception e) {
-            pharmacyHeaderLabel.setText("Pharmacie Papaver Centrale");
+            pharmacyHeaderLabel.setText("Ma Pharmacie");
         }
     }
 

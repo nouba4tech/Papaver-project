@@ -9,7 +9,7 @@
     <version>1.0.0</version>
     <packaging>jar</packaging>
 
-    <name>Papaver-Pharma</name>
+    <name>IddoPharm</name>
     <description>Plateforme Desktop JavaFX + MySQL de gestion d'officine (POS, lots/péremptions FEFO, assurances, mode hors-ligne, multi-devises)</description>
 
     <properties>

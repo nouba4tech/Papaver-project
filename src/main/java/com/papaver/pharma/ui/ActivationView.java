@@ -51,7 +51,7 @@ public final class ActivationView {
         Stage stage = new Stage();
         stage.initOwner(owner);
         stage.initModality(Modality.WINDOW_MODAL);
-        stage.setTitle("Activation de Papaver-Pharma");
+        stage.setTitle("Activation de IddoPharm");
         VBox card = buildCard(license, status, () -> {
             stage.close();
             onActivated.run();
@@ -93,7 +93,7 @@ public final class ActivationView {
             Button whatsapp = new Button("WhatsApp " + number);
             whatsapp.getStyleClass().add("btn-primary");
             whatsapp.setOnAction(e -> UiUtils.openUrl("https://wa.me/" + number.replaceAll("\\D", "") + "?text="
-                    + URLEncoder.encode("Bonjour, je souhaite activer Papaver-Pharma pour 1 an.\n"
+                    + URLEncoder.encode("Bonjour, je souhaite activer IddoPharm pour 1 an.\n"
                     + "Identifiant du poste : " + license.machineId(), StandardCharsets.UTF_8).replace("+", "%20")));
             whatsappRow.getChildren().add(whatsapp);
         }
@@ -125,7 +125,7 @@ public final class ActivationView {
                 feedback.getStyleClass().setAll("activation-ok");
                 feedback.setText("Licence activee jusqu'au " + expiry.get().format(FR_DATE) + ". Merci !");
                 UiUtils.showInfo("Licence activee",
-                        "Papaver-Pharma est active sur ce poste jusqu'au " + expiry.get().format(FR_DATE) + ".");
+                        "IddoPharm est active sur ce poste jusqu'au " + expiry.get().format(FR_DATE) + ".");
                 onActivated.run();
             } else {
                 feedback.getStyleClass().setAll("activation-error");
@@ -142,7 +142,7 @@ public final class ActivationView {
             actions.getChildren().add(later);
         }
 
-        Label version = new Label("Papaver-Pharma " + AppInfo.version());
+        Label version = new Label("IddoPharm " + AppInfo.version());
         version.getStyleClass().add("kpi-label");
 
         VBox card = new VBox(12, title, message, step1, machineRow, whatsappRow, contact, step2, codeField, feedback, actions, version);
@@ -168,11 +168,11 @@ public final class ActivationView {
             case ACTIVE -> "Votre licence se termine le " + s.expiry().format(FR_DATE) + " (dans " + s.daysLeft()
                     + " jour" + (s.daysLeft() > 1 ? "s" : "") + "). Renouvelez-la pour continuer sans interruption.";
             case TRIAL_EXPIRED -> "Les " + LicenseService.TRIAL_DAYS + " jours d'essai sont ecoules. "
-                    + "Vos donnees sont conservees : activez une licence d'un an pour continuer a utiliser Papaver-Pharma.";
+                    + "Vos donnees sont conservees : activez une licence d'un an pour continuer a utiliser IddoPharm.";
             case LICENSE_EXPIRED -> "Votre licence s'est terminee le " + s.expiry().format(FR_DATE) + ". "
                     + "Vos donnees sont conservees : renouvelez la licence pour un an pour continuer.";
             case CLOCK_TAMPERED -> "La date de cet ordinateur est anterieure a sa derniere utilisation. "
-                    + "Corrigez la date et l'heure de Windows puis relancez Papaver-Pharma, ou contactez le support.";
+                    + "Corrigez la date et l'heure de Windows puis relancez IddoPharm, ou contactez le support.";
         };
     }
 }

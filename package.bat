@@ -1,5 +1,5 @@
 @echo off
-rem Genere l'installateur Windows dist-build\installer\Papaver-Pharma-<version>.exe
+rem Genere l'installateur Windows dist-build\installer\IddoPharm-<version>.exe
 rem Prerequis : JDK 21+ (jpackage) et WiX Toolset 3.14 (candle.exe / light.exe).
 rem Usage : package.bat [version]     (par defaut 1.0.0)
 setlocal
@@ -59,15 +59,16 @@ if not exist "%MYSQL_SRC%\bin\mysqld.exe" set "MYSQL_SRC="
 powershell -NoProfile -ExecutionPolicy Bypass -File packaging\prepare-mysql.ps1 -Destination "%IN%\mysql" -Source "%MYSQL_SRC%" || exit /b 1
 
 echo [3/3] Installateur (jpackage + WiX)...
-jpackage --type exe --name "Papaver-Pharma" --app-version %VERSION% --vendor "Pharmacie Papaver" ^
+jpackage --type exe --name "IddoPharm" --app-version %VERSION% --vendor "IddoPharm" ^
   --description "Gestion d'officine et point de vente" ^
   --input "%IN%" --main-jar papaver-pharma.jar --main-class com.papaver.pharma.Launcher ^
-  --icon packaging\papaver.ico ^
+  --icon packaging\iddopharm.ico ^
+  --add-launcher "Papaver-Pharma=packaging\ancien-nom.properties" ^
   --java-options "--enable-native-access=ALL-UNNAMED" --java-options "-Dfile.encoding=UTF-8" --java-options "-Dpapaver.version=%VERSION%" --java-options "-Dpapaver.mysql.home=$APPDIR/mysql" ^
-  --win-dir-chooser --win-menu --win-menu-group "Papaver Pharma" --win-shortcut --win-shortcut-prompt ^
+  --win-dir-chooser --win-menu --win-menu-group "IddoPharm" --win-shortcut --win-shortcut-prompt ^
   --win-per-user-install --win-upgrade-uuid 6f1c2b7e-3d4a-4e8b-9c5f-1a2b3c4d5e6f ^
   --dest "%B%\installer" || exit /b 1
 
 echo.
-echo Installateur genere : %B%\installer\Papaver-Pharma-%VERSION%.exe
+echo Installateur genere : %B%\installer\IddoPharm-%VERSION%.exe
 endlocal

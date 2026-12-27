@@ -50,7 +50,6 @@ public class LoginView {
     private final Button firstAdminBtn = new Button("Créer le compte administrateur");
 
     // Icones Material (trace 24 x 24)
-    private static final String SHIELD = "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z";
     private static final String LOCK = "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z";
     private static final String EYE = "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z";
     private static final String EYE_OFF = EYE + "M3 2.5L21.5 21l-1.4 1.4L1.6 3.9z";
@@ -91,24 +90,31 @@ public class LoginView {
         panel.setMinWidth(0);
         panel.setAlignment(Pos.CENTER_LEFT);
 
-        StackPane logoCard = new StackPane(loadLogo(360));
-        logoCard.getStyleClass().add("login-logo-card");
-        logoCard.setMaxWidth(Region.USE_PREF_SIZE);
-
-        Label tagline = new Label("Votre officine,\nsimple et sous contrôle.");
+        Label tagline = new Label("La gestion d'officine,\npensée par un pharmacien.");
         tagline.getStyleClass().add("login-tagline");
         tagline.setWrapText(true);
         tagline.setMinHeight(Region.USE_PREF_SIZE);
+        VBox points = new VBox(12,
+                point("Vente au comptoir et caisse"),
+                point("Stocks, péremptions et alertes"),
+                point("Assurances, grossistes et rapports"));
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
         Region topSpacer = new Region();
         VBox.setVgrow(topSpacer, Priority.ALWAYS);
 
-        Label footer = new Label("© " + Year.now() + " Pharmacie Papaver - Dr NGUEYANOUBA K. IDDO");
+        Label footer = new Label("© " + Year.now() + " IddoPharm - Dr NGUEYANOUBA K. IDDO");
         footer.getStyleClass().add("login-brand-footer");
 
-        panel.getChildren().addAll(topSpacer, logoCard, tagline, spacer, footer);
+        panel.getChildren().addAll(topSpacer, loadImage("iddopharm-icon.png", 96), tagline, points, spacer, footer);
         return panel;
+    }
+
+    private Label point(String text) {
+        Label l = new Label(text, new Circle(4));
+        l.getGraphic().getStyleClass().add("login-point-dot");
+        l.getStyleClass().add("login-point");
+        return l;
     }
 
     // ------------------------------------------------------------------ panneau formulaire
@@ -116,13 +122,11 @@ public class LoginView {
     private StackPane buildFormPanel() {
         Label title = new Label("Connexion");
         title.getStyleClass().add("login-title");
-        Label subtitle = new Label("Bienvenue ! Identifiez-vous pour accéder à la vente, aux stocks et à la caisse.");
+        Label subtitle = new Label("Bienvenue ! Identifiez-vous pour commencer.");
         subtitle.getStyleClass().add("login-subtitle");
         subtitle.setWrapText(true);
         subtitle.setMinHeight(Region.USE_PREF_SIZE);
-        StackPane shield = new StackPane(icon(SHIELD, "login-shield"));
-        shield.getStyleClass().add("login-shield-badge");
-        shield.setMaxWidth(Region.USE_PREF_SIZE);
+        StackPane logo = new StackPane(loadImage("iddopharm-wordmark.png", 290));
         usernameField.getStyleClass().add("login-input");
 
         passwordField.getStyleClass().add("login-input-password");
@@ -190,8 +194,8 @@ public class LoginView {
         statusBar.setAlignment(Pos.CENTER_LEFT);
 
         VBox form = new VBox(
-                shield,
-                gap(16),
+                logo,
+                gap(26),
                 title,
                 gap(6),
                 subtitle,
@@ -329,9 +333,9 @@ public class LoginView {
         errorLabel.setManaged(has);
     }
 
-    private ImageView loadLogo(double fitWidth) {
+    private ImageView loadImage(String name, double fitWidth) {
         ImageView view = new ImageView();
-        try (InputStream in = getClass().getResourceAsStream("/images/papaver-logo.jpg")) {
+        try (InputStream in = getClass().getResourceAsStream("/images/" + name)) {
             if (in != null) {
                 view.setImage(new Image(in));
                 view.setFitWidth(fitWidth);

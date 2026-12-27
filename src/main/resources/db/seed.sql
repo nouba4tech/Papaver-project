@@ -1,4 +1,4 @@
--- Donnees initiales de demonstration pour Papaver-Pharma (idempotentes)
+-- Donnees initiales de demonstration pour IddoPharm (idempotentes)
 
 INSERT IGNORE INTO currencies (code, name, symbol, exchange_rate_to_base, decimal_places, is_active) VALUES
 ('XOF', 'Franc CFA BCEAO', 'FCFA', 1.000000, 0, 1),
@@ -12,7 +12,7 @@ INSERT IGNORE INTO currencies (code, name, symbol, exchange_rate_to_base, decima
 ('USD', 'Dollar US', '$', 0.001650, 2, 1);
 
 INSERT IGNORE INTO pharmacy_settings (id, pharmacy_name, address, phone, tax_id, default_currency_code, receipt_footer) VALUES
-(1, 'PHARMACIE PAPAVER - Dr NGUEYANOUBA K. IDDO', 'Qtier Ardep-Djoumal, Avenue Goukouni Weddeye', '63 52 16 49 - 30 39 30 27', 'Pharmacie Papaver', 'XAF', 'Prompt retablissement - Les medicaments ne sont ni repris ni echanges.');
+(1, 'Ma Pharmacie', 'Qtier Ardep-Djoumal, Avenue Goukouni Weddeye', '63 52 16 49 - 30 39 30 27', '', 'XAF', 'Prompt retablissement - Les medicaments ne sont ni repris ni echanges.');
 
 INSERT IGNORE INTO suppliers (id, name, code, phone, email, city, address, payment_terms, active) VALUES
 (1, 'Laborex Afrique', 'LAB-01', '+225 27 21 00 44 00', 'commandes@laborex.example', 'Abidjan', 'Zone Industrielle Vridi', '30 jours fin de mois', 1),

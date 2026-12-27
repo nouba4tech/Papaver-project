@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  * Sauvegarde complete de la base en .sql, et remplacement de la base par un fichier .sql.
  *
  * <p>L'import est d'abord joue dans une base provisoire : un fichier illisible ou etranger a
- * Papaver-Pharma est refuse sans que la base en service soit touchee. La base en service est
+ * IddoPharm est refuse sans que la base en service soit touchee. La base en service est
  * ensuite sauvegardee, puis remplacee ; en cas d'echec, cette sauvegarde est remise en place.</p>
  */
 public final class DatabaseBackup {
@@ -61,7 +61,7 @@ public final class DatabaseBackup {
             try (Connection conn = DatabaseConfig.openDirect(DatabaseConfig.loadSettings().getDatabase());
                  BufferedWriter out = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
                 beginSnapshot(conn);
-                out.write("-- Papaver-Pharma : sauvegarde complete du "
+                out.write("-- IddoPharm : sauvegarde complete du "
                         + LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + "\n"
                         + "-- Ce fichier contient des donnees de patients : conservez-le en lieu sur.\n"
                         + "SET NAMES utf8mb4;\nSET TIME_ZONE = '+00:00';\nSET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';\n"
@@ -180,7 +180,7 @@ public final class DatabaseBackup {
         return safety;
     }
 
-    /** Joue le fichier dans une base provisoire et verifie que c'est bien une base Papaver-Pharma utilisable. */
+    /** Joue le fichier dans une base provisoire et verifie que c'est bien une base IddoPharm utilisable. */
     private static void rehearse(List<String> statements) throws SQLException {
         String staging = "papaver_import_" + LocalDateTime.now().format(STAMP).replace('-', '_');
         try (Connection conn = DatabaseConfig.openDirect(staging); Statement st = conn.createStatement()) {
@@ -189,7 +189,7 @@ public final class DatabaseBackup {
                     st.execute(sql);
                 }
                 if (!tables(conn).containsAll(REQUIRED_TABLES)) {
-                    throw new SQLException("Ce fichier n'est pas une sauvegarde de Papaver-Pharma.");
+                    throw new SQLException("Ce fichier n'est pas une sauvegarde de IddoPharm.");
                 }
                 try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM users WHERE role = 'ADMIN' AND active = 1")) {
                     rs.next();

@@ -85,7 +85,7 @@ public class SettingsAndCurrencyDao {
             }
         }
         PharmacySettings defaults = new PharmacySettings();
-        defaults.setPharmacyName("Pharmacie Papaver Centrale");
+        defaults.setPharmacyName("Ma Pharmacie");
         defaults.setDefaultCurrencyCode("XOF");
         return defaults;
     }

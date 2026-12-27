@@ -14,7 +14,7 @@ public final class Launcher {
         if (args != null && args.length > 0 && "--init-db".equals(args[0])) {
             DatabaseConfig.initializeSchemaAndSeed();
             DatabaseConfig.close();
-            System.out.println("Papaver-Pharma: schema MySQL initialise avec succes.");
+            System.out.println("IddoPharm: schema MySQL initialise avec succes.");
             return;
         }
         Application.launch(PapaverApplication.class, args);

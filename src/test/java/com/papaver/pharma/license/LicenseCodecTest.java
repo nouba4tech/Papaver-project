@@ -31,7 +31,7 @@ class LicenseCodecTest {
         KeyPair kp = keys();
         LocalDate expiry = LocalDate.of(2027, 12, 20);
         String code = LicenseCodec.createCode(kp.getPrivate(), "AAAA-BBBB-CCCC", expiry);
-        String message = "Bonjour Pharmacie du Centre,\nVoici votre code d'activation Papaver-Pharma, valable jusqu'au 20/12/2027 :\n\n"
+        String message = "Bonjour Pharmacie du Centre,\nVoici votre code d'activation IddoPharm, valable jusqu'au 20/12/2027 :\n\n"
                 + code + "\n\nCopiez ce message et cliquez sur Activer.";
 
         assertEquals(code, LicenseCodec.extractCode(message));

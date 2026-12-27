@@ -62,7 +62,7 @@ public final class UpdateUi {
             stage.initOwner(owner);
             stage.initModality(Modality.WINDOW_MODAL);
         }
-        stage.setTitle("Mise a jour de Papaver-Pharma");
+        stage.setTitle("Mise a jour de IddoPharm");
         stage.setOnCloseRequest(e -> e.consume());
 
         Label title = new Label("Mise a jour vers la version " + release.version());

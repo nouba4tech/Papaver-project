@@ -45,10 +45,10 @@ foreach ($f in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
 
 @"
 MySQL Community Server (GPL v2), copyright Oracle, non modifie.
-Programme distinct de Papaver-Pharma. Licence complete : LICENSE.txt.
+Programme distinct de IddoPharm. Licence complete : LICENSE.txt.
 Code source de cette version : https://downloads.mysql.com/archives/community/
 (choisir la version indiquee par bin\mysqld.exe --version, puis "Source Code").
-L'editeur de Papaver-Pharma fournit aussi ce code source sur simple demande.
+L'editeur de IddoPharm fournit aussi ce code source sur simple demande.
 "@ | Out-File "$Destination\LISEZ-MOI.txt" -Encoding utf8
 
 $mb = [math]::Round((Get-ChildItem $Destination -Recurse | Measure-Object Length -Sum).Sum / 1MB)

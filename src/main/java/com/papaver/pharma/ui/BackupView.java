@@ -88,7 +88,7 @@ final class BackupView {
         b.setOnAction(e -> {
             FileChooser chooser = chooser(type, extension);
             chooser.setTitle(text);
-            chooser.setInitialFileName("papaver-" + LocalDate.now() + "." + extension);
+            chooser.setInitialFileName("iddopharm-" + LocalDate.now() + "." + extension);
             File file = chooser.showSaveDialog(content.getScene().getWindow());
             if (file == null) {
                 return;
@@ -127,7 +127,7 @@ final class BackupView {
         File file = chooser.showOpenDialog(content.getScene().getWindow());
         if (file == null || !UiUtils.confirm("Remplacer la base", "Toutes les données de « "
                 + DatabaseConfig.loadSettings().getDatabase() + " » seront remplacées par celles de " + file.getName()
-                + ".\n\nFermez d'abord Papaver-Pharma sur les autres postes. Ensuite, il faudra se reconnecter avec "
+                + ".\n\nFermez d'abord IddoPharm sur les autres postes. Ensuite, il faudra se reconnecter avec "
                 + "un compte de la base importée.\n\nContinuer ?")) {
             return;
         }

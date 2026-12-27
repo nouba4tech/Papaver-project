@@ -58,7 +58,7 @@ public final class AppInfo {
         String phone = supportPhone();
         String email = supportEmail();
         if (phone.isEmpty() && email.isEmpty()) {
-            return "Contactez votre fournisseur Papaver-Pharma.";
+            return "Contactez votre fournisseur IddoPharm.";
         }
         StringBuilder sb = new StringBuilder("Contactez le support");
         if (!phone.isEmpty()) {

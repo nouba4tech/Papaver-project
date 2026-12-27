@@ -1,5 +1,5 @@
 @echo off
-rem Generateur de codes d'activation Papaver-Pharma (reserve a l'editeur).
+rem Generateur de codes d'activation IddoPharm (reserve a l'editeur).
 rem Necessite la cle privee %USERPROFILE%\.papaver-admin\licence-privee.key
 setlocal
 cd /d "%~dp0"

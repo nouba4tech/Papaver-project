@@ -49,7 +49,7 @@ public final class AppSession {
     public static PharmacySettings getPharmacySettings() {
         if (pharmacySettings == null) {
             PharmacySettings fallback = new PharmacySettings();
-            fallback.setPharmacyName("PHARMACIE PAPAVER - Dr NGUEYANOUBA K. IDDO");
+            fallback.setPharmacyName("PHARMACIE - Dr NGUEYANOUBA K. IDDO");
             fallback.setAddress("Qtier Ardep-Djoumal, Avenue Goukouni Weddeye");
             fallback.setPhone("63 52 16 49 - 30 39 30 27");
             fallback.setDefaultCurrencyCode("XAF");

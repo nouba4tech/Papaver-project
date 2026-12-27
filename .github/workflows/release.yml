@@ -1,4 +1,4 @@
-# Publie une nouvelle version de Papaver-Pharma.
+# Publie une nouvelle version de IddoPharm.
 # Declenchement : pousser une etiquette de version, par exemple
 #   git tag v1.2.0
 #   git push origin v1.2.0
@@ -51,15 +51,16 @@ jobs:
           Copy-Item target\papaver-pharma-*.jar input\papaver-pharma.jar
           .\packaging\prepare-mysql.ps1 -Destination input\mysql
           $common = @(
-            "--name", "Papaver-Pharma", "--app-version", $env:VERSION, "--vendor", "Pharmacie Papaver",
+            "--name", "IddoPharm", "--app-version", $env:VERSION, "--vendor", "IddoPharm",
             "--description", "Gestion d'officine et point de vente",
             "--input", "input", "--main-jar", "papaver-pharma.jar", "--main-class", "com.papaver.pharma.Launcher",
-            "--icon", "packaging\\papaver.ico",
+            "--icon", "packaging\\iddopharm.ico",
+            "--add-launcher", "Papaver-Pharma=packaging\\ancien-nom.properties",
             "--java-options", "--enable-native-access=ALL-UNNAMED",
             "--java-options", "-Dfile.encoding=UTF-8",
             "--java-options", "-Dpapaver.version=$env:VERSION",
             "--java-options", '-Dpapaver.mysql.home=$APPDIR/mysql',
-            "--win-dir-chooser", "--win-menu", "--win-menu-group", "Papaver Pharma",
+            "--win-dir-chooser", "--win-menu", "--win-menu-group", "IddoPharm",
             "--win-shortcut", "--win-shortcut-prompt", "--win-per-user-install",
             "--win-upgrade-uuid", "6f1c2b7e-3d4a-4e8b-9c5f-1a2b3c4d5e6f",
             "--dest", "dist")
@@ -76,9 +77,9 @@ jobs:
       - name: Publication GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Papaver-Pharma ${{ env.VERSION }}
+          name: IddoPharm ${{ env.VERSION }}
           body: |
-            Installation : telechargez **Papaver-Pharma-${{ env.VERSION }}.exe** et lancez-le.
+            Installation : telechargez **IddoPharm-${{ env.VERSION }}.exe** et lancez-le.
             Les postes deja installes se mettent a jour automatiquement au prochain demarrage.
           files: |
             dist/*.exe

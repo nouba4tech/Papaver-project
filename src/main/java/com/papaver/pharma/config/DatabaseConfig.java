@@ -126,7 +126,7 @@ public final class DatabaseConfig {
         props.setProperty("db.autoInit", String.valueOf(settings.isAutoInit()));
         props.setProperty("db.local", String.valueOf(settings.isLocal()));
         try (OutputStream out = Files.newOutputStream(OVERRIDE_CONFIG_PATH)) {
-            props.store(out, "Papaver-Pharma MySQL configuration");
+            props.store(out, "IddoPharm MySQL configuration");
         }
         currentSettings = settings;
         reinitializePool();

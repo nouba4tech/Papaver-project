@@ -61,7 +61,7 @@ public class LicenseAdminApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        stage.setTitle("Papaver-Pharma - Generateur de licences (admin)");
+        stage.setTitle("IddoPharm - Generateur de licences (admin)");
         try {
             privateKey = LicenseCodec.privateKeyFromBase64(Files.readString(PRIVATE_KEY));
         } catch (Exception e) {
@@ -129,7 +129,7 @@ public class LicenseAdminApp extends Application {
             }
             String expiry = LicenseCodec.expiryOf(codeArea.getText()).map(d -> d.format(FR)).orElse("");
             String message = "Bonjour " + clean(clientField.getText()) + ",\n"
-                    + "Voici votre code d'activation Papaver-Pharma, valable jusqu'au " + expiry + " :\n\n"
+                    + "Voici votre code d'activation IddoPharm, valable jusqu'au " + expiry + " :\n\n"
                     + codeArea.getText() + "\n\n"
                     + "Copiez ce message, collez-le dans l'écran d'activation puis cliquez sur Activer.";
             getHostServices().showDocument("https://wa.me/" + phone + "?text="
@@ -199,7 +199,7 @@ public class LicenseAdminApp extends Application {
         Label title = new Label("Generer un code d'activation");
         title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
         Label help = new Label("Le client vous donne l'identifiant affiche sur son ecran d'activation. "
-                + "Envoyez-lui le code genere (WhatsApp, SMS, e-mail) : il le colle dans Papaver-Pharma.");
+                + "Envoyez-lui le code genere (WhatsApp, SMS, e-mail) : il le colle dans IddoPharm.");
         help.setWrapText(true);
 
         HBox actions = new HBox(10, generate, whatsappBtn, copyBtn);

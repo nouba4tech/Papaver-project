@@ -107,11 +107,11 @@ public class ReportsView {
         }
 
         HBox kpis = new HBox(14,
-                kpiCard("Chiffre d'affaires net", kpiRevenue, "#0097A7"),
-                kpiCard("Nombre de ventes", kpiCount, "#004E6A"),
-                kpiCard("Panier moyen", kpiBasket, "#0284C7"));
+                kpiCard("Chiffre d'affaires net", kpiRevenue, "#0B6E4F"),
+                kpiCard("Nombre de ventes", kpiCount, "#12304A"),
+                kpiCard("Panier moyen", kpiBasket, "#B26F0C"));
         if (seesFinance()) {
-            kpis.getChildren().add(kpiCard("Marge brute (taux)", kpiMargin, "#0F766E"));
+            kpis.getChildren().add(kpiCard("Marge brute (taux)", kpiMargin, "#0B6E4F"));
         }
 
         revenueChart.setTitle("Evolution du chiffre d'affaires (" + AppSession.getActiveCurrency().getSymbol() + ")");
@@ -209,7 +209,7 @@ public class ReportsView {
         topMarginChart.setPrefHeight(200);
 
         marginInsight.setWrapText(true);
-        marginInsight.setStyle("-fx-text-fill: #334155;");
+        marginInsight.setStyle("-fx-text-fill: #12304A;");
         VBox box = new VBox(8, marginInsight, marginTable, topMarginChart);
         box.setPadding(new Insets(10));
         return box;
@@ -250,7 +250,7 @@ public class ReportsView {
         Label hint = new Label("Les fichiers CSV s'ouvrent directement dans Excel (separateur point-virgule, montants en devise de base). "
                 + "Pour un PDF, utilisez \"Imprimer le rapport / PDF\" et choisissez l'imprimante \"Microsoft Print to PDF\".");
         hint.setWrapText(true);
-        hint.setStyle("-fx-text-fill: #64748B;");
+        hint.setStyle("-fx-text-fill: #5C6F80;");
         VBox box = new VBox(10, new HBox(8, exMargins, exDays, exSales, exSellers), hint);
         box.setPadding(new Insets(10));
         return box;

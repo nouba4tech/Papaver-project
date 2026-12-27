@@ -48,7 +48,7 @@ public final class UpdateService {
         c.setInstanceFollowRedirects(true);
         c.setConnectTimeout(10_000);
         c.setReadTimeout(readTimeoutMs);
-        c.setRequestProperty("User-Agent", "Papaver-Pharma-Updater");
+        c.setRequestProperty("User-Agent", "IddoPharm-Updater");
         c.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream, */*");
         return c;
     }
@@ -254,13 +254,14 @@ public final class UpdateService {
             throw new IOException("Emplacement de l'application introuvable : mise a jour manuelle necessaire.");
         }
         Path installDir = exe.getParent();
+        Path relaunch = installDir.resolve("IddoPharm.exe");
         Path log = msi.resolveSibling("installation.log");
         Path script = msi.resolveSibling("mise-a-jour.cmd");
         String cmd = "@echo off\r\n"
-                + "rem Mise a jour Papaver-Pharma : attend la fermeture, installe, relance.\r\n"
+                + "rem Mise a jour IddoPharm : attend la fermeture, installe, relance.\r\n"
                 + "timeout /t 3 /nobreak >nul\r\n"
                 + "msiexec /i \"" + msi + "\" /passive /norestart INSTALLDIR=\"" + installDir + "\" /l*v \"" + log + "\"\r\n"
-                + "start \"\" \"" + exe + "\"\r\n";
+                + "start \"\" \"" + relaunch + "\"\r\n";
         Files.writeString(script, cmd, StandardCharsets.ISO_8859_1);
         // "start" detache le script : il continue apres la fermeture de l'application.
         // Le premier argument entre guillemets est le titre de la fenetre (ici vide).
@@ -270,11 +271,12 @@ public final class UpdateService {
         LOG.info("Installation de la mise a jour lancee : {}", msi);
     }
 
-    /** Chemin de Papaver-Pharma.exe (application installee), sinon null. */
+    /** Chemin du programme de l'application installee, sous son nom actuel ou son ancien nom ; sinon null. */
     static Path currentExecutable() {
         return ProcessHandle.current().info().command()
                 .map(Path::of)
-                .filter(p -> p.getFileName().toString().equalsIgnoreCase("Papaver-Pharma.exe"))
+                .filter(p -> p.getFileName().toString().equalsIgnoreCase("IddoPharm.exe")
+                        || p.getFileName().toString().equalsIgnoreCase("Papaver-Pharma.exe"))
                 .orElse(null);
     }
 

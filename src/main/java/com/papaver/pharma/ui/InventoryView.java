@@ -238,7 +238,7 @@ public class InventoryView {
         exportBtn.getStyleClass().add("btn-secondary");
         exportBtn.setOnAction(e -> exportBatches(exportBtn));
 
-        stockValueLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #004E6A;");
+        stockValueLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #12304A;");
         HBox bar = new HBox(8, batchFilterCombo, addBatchBtn, verifyBtn, adjustBtn, exportBtn);
 
         TableColumn<StockBatch, String> medCol = new TableColumn<>("Medicament");
@@ -326,7 +326,7 @@ public class InventoryView {
         grid.addRow(9, new Label("Unites par boite :"), upbF);
         grid.addRow(10, new Label("Prix vente a l'unite :"), unitPriceF);
         Label upbHint = new Label("Ex. 30 comprimes par boite : permet la vente a l'unite (deconditionnement).");
-        upbHint.setStyle("-fx-text-fill: #64748B; -fx-font-size: 11px;");
+        upbHint.setStyle("-fx-text-fill: #5C6F80; -fx-font-size: 11px;");
         grid.add(upbHint, 1, 11);
         grid.add(rxBox, 1, 12);
         ComboBox<StorageZone> zoneBox = new ComboBox<>();
@@ -731,7 +731,7 @@ public class InventoryView {
         Label help = new Label("1. Imprimez ou exportez la feuille de comptage.  2. Saisissez les quantites comptees "
                 + "(lignes laissees vides = non comptees, inchangees).  3. Validez : les ecarts sont corriges et traces.");
         help.setWrapText(true);
-        help.setStyle("-fx-text-fill: #475569;");
+        help.setStyle("-fx-text-fill: #5C6F80;");
 
         Button reloadBtn = new Button("Nouvelle feuille de comptage");
         reloadBtn.getStyleClass().add("btn-secondary");

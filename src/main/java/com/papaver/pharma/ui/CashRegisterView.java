@@ -133,7 +133,7 @@ public class CashRegisterView {
         GridPane info = new GridPane();
         info.setHgap(16);
         info.setVgap(6);
-        expectedCashLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0097A7;");
+        expectedCashLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0B6E4F;");
         info.addRow(0, new Label("Fond de caisse :"), floatLabel);
         info.addRow(1, new Label("Especes attendues dans le tiroir :"), expectedCashLabel);
         info.addRow(2, new Label("Totaux de la session :"), totalsLabel);
@@ -144,7 +144,7 @@ public class CashRegisterView {
         Label hint = new Label("Les especes attendues = fond de caisse + part patient des ventes en especes. "
                 + "Les paiements mixtes sont a ventiler manuellement lors du comptage.");
         hint.setWrapText(true);
-        hint.setStyle("-fx-text-fill: #64748B; -fx-font-size: 11px;");
+        hint.setStyle("-fx-text-fill: #5C6F80; -fx-font-size: 11px;");
 
         box.getChildren().addAll(statusLabel, actions, info, new Label("Encaissements de la session par mode de paiement"),
                 currentTable, hint);
@@ -184,7 +184,7 @@ public class CashRegisterView {
         if (currentSession == null) {
             AppSession.setCurrentCashSession(null, null);
             statusLabel.setText("Aucune caisse ouverte. Ouvrez une caisse avant d'encaisser au comptoir.");
-            statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #E53935;");
+            statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #C93C3C;");
             floatLabel.setText("-");
             expectedCashLabel.setText("-");
             totalsLabel.setText("-");
@@ -197,7 +197,7 @@ public class CashRegisterView {
         AppSession.setCurrentCashSession(currentSession.getId(), currentSession.getRegisterName());
         statusLabel.setText(currentSession.getRegisterName() + " ouverte depuis le "
                 + currentSession.getOpenedAt().format(DT) + " par " + currentSession.getUserName());
-        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #0F766E;");
+        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #0B6E4F;");
         openBtn.setDisable(true);
         closeBtn.setDisable(false);
         printZBtn.setDisable(false);
@@ -441,7 +441,7 @@ public class CashRegisterView {
             BigDecimal counted = currencyService.convertToBase(UiUtils.parseDecimal(b, BigDecimal.ZERO), AppSession.getActiveCurrency());
             BigDecimal diff = counted.subtract(summary.expectedCashBase);
             diffLbl.setText(diffLabel(diff));
-            diffLbl.setStyle("-fx-font-weight: bold; -fx-text-fill: " + (diff.signum() == 0 ? "#0F766E" : "#E53935") + ";");
+            diffLbl.setStyle("-fx-font-weight: bold; -fx-text-fill: " + (diff.signum() == 0 ? "#0B6E4F" : "#C93C3C") + ";");
         });
 
         GridPane grid = new GridPane();
