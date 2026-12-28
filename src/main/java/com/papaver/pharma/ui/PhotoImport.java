@@ -103,6 +103,25 @@ final class PhotoImport {
         return bytes.toByteArray();
     }
 
+    /** Image copiee dans le presse-papiers : memes nettoyage et format qu'un fichier. */
+    static byte[] cleanToJpeg(javafx.scene.image.Image image) throws IOException {
+        int w = (int) image.getWidth();
+        int h = (int) image.getHeight();
+        javafx.scene.image.PixelReader pixels = image.getPixelReader();
+        if (pixels == null || w < 1 || h < 1) {
+            throw new IOException("L'image copiée est illisible.");
+        }
+        BufferedImage src = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                src.setRGB(x, y, pixels.getArgb(x, y));
+            }
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(clean(src), "jpg", bytes);
+        return bytes.toByteArray();
+    }
+
     /**
      * Si le fond est uni (coins de meme couleur, tout le tour reconnu), il est remplace par du
      * blanc a partir des bords et l'image est recadree sur le produit ; sinon (bois, tissu...)

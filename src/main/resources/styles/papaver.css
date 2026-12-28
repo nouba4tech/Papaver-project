@@ -76,6 +76,8 @@
 .pill-online { -fx-background-color: -iddo-green-soft; -fx-text-fill: -iddo-green-dark; }
 .pill-offline { -fx-background-color: -iddo-red-soft; -fx-text-fill: #9B2323; }
 
+.menu-button { -fx-padding: 1 4 1 4; }
+
 /* ======================= Menu lateral ======================= */
 .sidebar {
     -fx-background-color: #FFFFFF;
@@ -167,6 +169,9 @@
 }
 .date-picker > .text-field, .combo-box > .text-field { -fx-border-color: transparent; -fx-background-color: transparent; }
 .text-area { -fx-background-radius: 9; }
+
+/* Points de mot de passe plus discrets dans les fenetres de comptes et de connexion MySQL */
+.password-field { -fx-font-size: 10px; }
 
 /* ======================= Tableaux, listes, onglets ======================= */
 .table-view {

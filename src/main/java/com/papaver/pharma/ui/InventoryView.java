@@ -1,5 +1,13 @@
 package com.papaver.pharma.ui;
 
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.input.Clipboard;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.papaver.pharma.config.AppSession;
 import com.papaver.pharma.dao.MedicationAndBatchDao;
 import com.papaver.pharma.dao.SaleAndAuditDao;
@@ -172,7 +180,15 @@ public class InventoryView {
                         + "ou son code-barres (3400930001011.jpg). Elles sont nettoyees et associees d'un coup."));
         photosBtn.setOnAction(e -> importPhotos(photosBtn));
 
-        HBox bar = new HBox(8, medSearchField, zoneFilter, addBtn, editBtn, photosBtn, starterBtn);
+        MenuButton photoBtn = new MenuButton("Photo");
+        photoBtn.getItems().setAll(photoActions());
+        photoBtn.setDisable(!canEdit);
+        photoBtn.setMinWidth(Region.USE_PREF_SIZE);
+        if (canEdit) {
+            medTable.setContextMenu(new ContextMenu(photoActions().toArray(MenuItem[]::new)));
+        }
+
+        HBox bar = new HBox(8, medSearchField, zoneFilter, addBtn, editBtn, photoBtn, photosBtn, starterBtn);
         for (Button b : List.of(addBtn, editBtn, photosBtn, starterBtn)) {
             b.setMinWidth(Region.USE_PREF_SIZE);
         }
@@ -347,34 +363,34 @@ public class InventoryView {
         ImageView preview = new ImageView(existing != null ? ProductImages.of(existing) : null);
         preview.setFitWidth(240);
         preview.setPreserveRatio(true);
-        Button choosePhoto = new Button("Choisir une photo");
+        Button choosePhoto = new Button(existing != null && ProductImages.of(existing) != ProductImages.noPhoto()
+                ? "Changer la photo" : "Ajouter une photo");
         choosePhoto.getStyleClass().add("btn-primary");
         choosePhoto.setOnAction(e -> {
-            FileChooser chooser = new FileChooser();
-            chooser.setTitle("Photo du produit");
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images", "*.jpg", "*.jpeg", "*.png", "*.bmp", "*.gif"));
-            File file = chooser.showOpenDialog(dialog.getDialogPane().getScene().getWindow());
-            if (file != null) {
-                try {
-                    photo[0] = PhotoImport.cleanToJpeg(file);
-                    preview.setImage(new Image(new ByteArrayInputStream(photo[0])));
-                } catch (Exception ex) {
-                    UiUtils.showError("Photo illisible", ex.getMessage());
-                }
+            byte[] chosen = pickPhotoFile(dialog.getDialogPane().getScene().getWindow());
+            if (chosen != null) {
+                photo[0] = chosen;
+                preview.setImage(new Image(new ByteArrayInputStream(chosen)));
             }
         });
-        Button removePhoto = new Button("Retirer la photo");
+        Button pastePhoto = new Button("Coller l'image copiée");
+        pastePhoto.getStyleClass().add("btn-secondary");
+        pastePhoto.setOnAction(e -> {
+            byte[] pasted = clipboardPhoto();
+            if (pasted != null) {
+                photo[0] = pasted;
+                preview.setImage(new Image(new ByteArrayInputStream(pasted)));
+            }
+        });
+        Button searchPhoto = new Button("Chercher sur internet");
+        searchPhoto.setOnAction(e -> searchPhotoOnline(nameF.getText(), dosageF.getText()));
+        Button removePhoto = new Button("Supprimer la photo");
         removePhoto.getStyleClass().add("btn-secondary");
         removePhoto.setOnAction(e -> {
             photo[0] = new byte[0];
-            if (existing == null) {
-                preview.setImage(null);
-            } else {
-                Image livree = ProductImages.bundled(existing);
-                preview.setImage(livree != null ? livree : ProductImages.drawn(existing));
-            }
+            preview.setImage(ProductImages.noPhoto());
         });
-        VBox photoBox = new VBox(10, preview, choosePhoto, removePhoto);
+        VBox photoBox = new VBox(10, preview, choosePhoto, pastePhoto, searchPhoto, removePhoto);
         photoBox.setPadding(new Insets(14));
         photoBox.setMinWidth(270);
         dialog.getDialogPane().setContent(new HBox(photoBox, grid));
@@ -413,11 +429,7 @@ public class InventoryView {
             try {
                 medDao.saveMedication(m);
                 if (photo[0] != null) {
-                    if (photo[0].length == 0) {
-                        medDao.deletePhoto(m.getId());
-                    } else {
-                        medDao.savePhoto(m.getId(), photo[0]);
-                    }
+                    medDao.savePhoto(m.getId(), photo[0]);
                     ProductImages.forget(m.getId());
                 }
                 auditDao.recordAuditLog(
@@ -544,6 +556,90 @@ public class InventoryView {
                 UiUtils.showError("Erreur controle", e.getMessage());
             }
         });
+    }
+
+    // ------------------------------------------------------------------ photo d'un produit
+
+    private byte[] pickPhotoFile(javafx.stage.Window owner) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Photo du produit");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images", "*.jpg", "*.jpeg", "*.png", "*.bmp", "*.gif"));
+        File file = chooser.showOpenDialog(owner);
+        if (file == null) {
+            return null;
+        }
+        try {
+            return PhotoImport.cleanToJpeg(file);
+        } catch (Exception ex) {
+            UiUtils.showError("Photo illisible", ex.getMessage());
+            return null;
+        }
+    }
+
+    /** Image (ou fichier image) copiee, par exemple depuis le navigateur avec "Copier l'image". */
+    private byte[] clipboardPhoto() {
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        try {
+            if (clipboard.hasFiles() && PhotoImport.isImage(clipboard.getFiles().get(0))) {
+                return PhotoImport.cleanToJpeg(clipboard.getFiles().get(0));
+            }
+            if (clipboard.hasImage()) {
+                return PhotoImport.cleanToJpeg(clipboard.getImage());
+            }
+            UiUtils.showInfo("Coller une photo", "Aucune image copiée.\n\nFaites un clic droit sur une image puis "
+                    + "« Copier l'image », et revenez ici.");
+        } catch (Exception ex) {
+            UiUtils.showError("Photo illisible", ex.getMessage());
+        }
+        return null;
+    }
+
+    private void searchPhotoOnline(String name, String dosage) {
+        String words = (name + " " + (name.contains(dosage) ? "" : dosage) + " boite médicament").trim();
+        UiUtils.openUrl("https://www.google.com/search?tbm=isch&q=" + URLEncoder.encode(words, StandardCharsets.UTF_8));
+    }
+
+    /** Applique une photo (ou sa suppression : tableau vide) au produit, sans passer par sa fiche. */
+    private void savePhotoOf(Medication m, byte[] photo) {
+        if (photo == null) {
+            return;
+        }
+        try {
+            medDao.savePhoto(m.getId(), photo);
+            ProductImages.forget(m.getId());
+            auditDao.recordAuditLog(AppSession.getCurrentUser().getId(), AppSession.getCurrentUser().getUsername(),
+                    "UPDATE_PHOTO", "MEDICATION", String.valueOf(m.getId()), m.getCommercialName());
+            refresh();
+            medTable.getItems().stream().filter(x -> x.getId() == m.getId()).findFirst()
+                    .ifPresent(x -> medTable.getSelectionModel().select(x));
+        } catch (Exception e) {
+            UiUtils.showError("Photo non enregistrée", e.getMessage());
+        }
+    }
+
+    /** Bouton "Photo" et clic droit sur une ligne : memes actions. */
+    private List<MenuItem> photoActions() {
+        Map<String, java.util.function.Consumer<Medication>> actions = new LinkedHashMap<>();
+        actions.put("Ajouter / changer la photo...", m -> savePhotoOf(m, pickPhotoFile(medTable.getScene().getWindow())));
+        actions.put("Coller l'image copiée", m -> savePhotoOf(m, clipboardPhoto()));
+        actions.put("Chercher sur internet", m -> searchPhotoOnline(m.getCommercialName(), m.getDosage() == null ? "" : m.getDosage()));
+        actions.put("Supprimer la photo", m -> {
+            if (UiUtils.confirm("Supprimer la photo", "Supprimer la photo de " + m.getCommercialName() + " ?")) {
+                savePhotoOf(m, new byte[0]);
+            }
+        });
+        return actions.entrySet().stream().map(a -> {
+            MenuItem item = new MenuItem(a.getKey());
+            item.setOnAction(e -> {
+                Medication selected = medTable.getSelectionModel().getSelectedItem();
+                if (selected == null) {
+                    UiUtils.showInfo("Photo", "Sélectionnez d'abord un produit dans la liste.");
+                } else {
+                    a.getValue().accept(selected);
+                }
+            });
+            return item;
+        }).toList();
     }
 
     /** Importe toutes les photos d'un dossier, nettoyees, en arriere-plan. */

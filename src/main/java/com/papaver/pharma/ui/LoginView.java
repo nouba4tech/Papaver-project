@@ -157,7 +157,7 @@ public class LoginView {
         StackPane.setMargin(lock, new Insets(0, 0, 0, 14));
         StackPane.setAlignment(eyeBtn, Pos.CENTER_RIGHT);
         StackPane.setMargin(eyeBtn, new Insets(0, 6, 0, 0));
-        passwordField.setStyle("-fx-padding: 11 52 11 42;");
+        passwordField.setStyle("-fx-padding: 13 52 13 42; -fx-font-size: 10px;"); // points plus petits, meme hauteur
         passwordVisibleField.setStyle("-fx-padding: 11 52 11 42;");
 
         errorLabel.getStyleClass().add("login-error");

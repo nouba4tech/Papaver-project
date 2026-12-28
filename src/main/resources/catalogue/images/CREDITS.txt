@@ -1,13 +1,25 @@
-Photos de produits livrees avec Papaver-Pharma
+Photos de produits livrees avec IddoPharm
 ==============================================
-Ces photos viennent de Wikimedia Commons, sous licence libre. Elles ont ete
+Ces photos viennent de Wikimedia Commons et d'Open Products Facts, sous licence libre. Elles ont ete
 detourees (fond blanc), recadrees et reduites. Les versions modifiees sous
 CC BY-SA 4.0 restent sous la meme licence CC BY-SA 4.0.
 Les noms de produits et les marques appartiennent a leurs proprietaires.
 
 doliprane-1000-mg.jpg
-  Original : https://commons.wikimedia.org/wiki/File:Doliprane.jpg
-  Auteur : Ptyx - Licence : CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+  Original : https://world.openproductsfacts.org/product/6192408100810
+  Auteur : contributeur Open Products Facts (chaymamz) - Licence : CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/)
+
+dafalgan-1-g.jpg
+  Original : https://world.openproductsfacts.org/product/3400936158832
+  Auteur : contributeur Open Products Facts (date-limite-app) - Licence : CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/)
+
+advil-400-mg.jpg
+  Original : https://world.openproductsfacts.org/product/3400938286625
+  Auteur : contributeur Open Products Facts (openfoodfacts-contributors) - Licence : CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/)
+
+malarone-250-100-mg.jpg
+  Original : https://world.openproductsfacts.org/product/3400934429804
+  Auteur : contributeur Open Products Facts (xavier-m) - Licence : CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/)
 
 spasfon-80-mg.jpg
   Original : https://commons.wikimedia.org/wiki/File:Spasfon-LYOC_phloroglucinol_80mg.jpg
@@ -16,3 +28,7 @@ spasfon-80-mg.jpg
 duphalac-10-g-15-ml.jpg
   Original : https://commons.wikimedia.org/wiki/File:Duphalac_200_ml.jpg
   Auteur : Pavel Dusek - Licence : CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+
+smecta-3-g.jpg
+  Original : https://commons.wikimedia.org/wiki/File:%E8%88%92%E8%85%B9%E9%81%94(Smecta).jpg
+  Auteur : R1235613 - Licence : CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0)

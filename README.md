@@ -32,7 +32,7 @@ Plateforme Desktop de gestion d'officine pharmaceutique (inspirée de l'écosyst
 - Les nouvelles tables et colonnes sont ajoutées automatiquement à une base existante au démarrage.
 
 ## Images et emplacements des produits
-- Chaque produit a une image : la photo choisie dans sa fiche (**Stocks > Modifier > Choisir une photo**), sinon une boîte dessinée aux couleurs de sa zone.
+- Chaque produit peut avoir sa photo : **Stocks**, sélectionner le produit puis **Photo** (ou clic droit) pour l'ajouter depuis un fichier, coller une image copiée, la chercher sur internet ou la supprimer. Elle est mise sur fond blanc. Sans photo, un carré « Photo à ajouter » s'affiche.
 - Chaque produit a un **emplacement**, par exemple `A-03` : zone A, casier 3. La recherche accepte le nom, la DCI, la zone (« Paludisme ») ou l'emplacement.
 
 | Code | Zone | Code | Zone |

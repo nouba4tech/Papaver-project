@@ -19,10 +19,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
-import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 
 import java.io.ByteArrayInputStream;
@@ -30,8 +28,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Image d'un produit : la photo enregistree en base, sinon une boite dessinee
- * aux couleurs de sa zone avec son nom, sa DCI et son dosage.
+ * Image d'un produit : la photo enregistree en base, sinon la photo livree avec
+ * l'application, sinon un carre blanc qui invite a l'ajouter.
  */
 final class ProductImages {
     private static final double W = 320;
@@ -49,8 +47,7 @@ final class ProductImages {
     // ------------------------------------------------------------------ images
 
     static Image of(Medication m) {
-        String key = m.getPhotoVersion() + "|" + m.getCommercialName() + "|" + m.getDci() + "|" + m.getDosage()
-                + "|" + m.getForm() + "|" + m.getZoneColor() + "|" + m.getLocationCode();
+        String key = m.getPhotoVersion() + "|" + m.getCommercialName();
         Entry cached = CACHE.get(m.getId());
         if (cached != null && cached.key.equals(key)) {
             return cached.image;
@@ -58,16 +55,20 @@ final class ProductImages {
         Image image = null;
         if (m.getPhotoVersion() > 0) {
             try {
-                image = DAO.findPhoto(m.getId()).map(b -> new Image(new ByteArrayInputStream(b))).orElse(null);
+                byte[] stored = DAO.findPhoto(m.getId()).orElse(null);
+                if (stored != null) {
+                    // photo vide : supprimee expres, on ne reprend pas la photo livree
+                    image = stored.length == 0 ? noPhoto() : new Image(new ByteArrayInputStream(stored));
+                }
             } catch (Exception e) {
-                return drawn(m); // hors-ligne : on reessaiera la photo plus tard
+                return noPhoto(); // hors-ligne : on reessaiera la photo plus tard
             }
         }
         if (image == null || image.isError()) {
             image = bundled(m);
         }
         if (image == null || image.isError()) {
-            image = drawn(m);
+            image = noPhoto();
         }
         CACHE.put(m.getId(), new Entry(key, image));
         return image;
@@ -97,122 +98,34 @@ final class ProductImages {
         CACHE.remove(medicationId);
     }
 
-    // ------------------------------------------------------------------ boite dessinee
+    // ------------------------------------------------------------------ produit sans photo
 
-    static Image drawn(Medication m) {
-        Color color = Color.web(m.getZoneColor() != null ? m.getZoneColor() : "#607D8B");
-        Canvas canvas = new Canvas(W, H);
-        GraphicsContext g = canvas.getGraphicsContext2D();
+    private static Image placeholder;
 
-        // volume : dessus et cote droit
-        g.setFill(color.interpolate(Color.WHITE, 0.35));
-        g.fillPolygon(new double[]{14, 36, 310, 288}, new double[]{46, 22, 22, 46}, 4);
-        g.setFill(color.darker());
-        g.fillPolygon(new double[]{288, 310, 310, 288}, new double[]{46, 22, 196, 222}, 4);
-        // face avant
-        g.setFill(Color.WHITE);
-        g.fillRect(14, 46, 274, 176);
-        g.setFill(color);
-        g.fillRect(14, 46, 274, 12);
-        g.fillRect(14, 172, 274, 50);
-        g.setStroke(Color.web("#C9D6DB"));
-        g.strokeRect(14, 46, 274, 176);
-
-        g.setTextAlign(TextAlignment.LEFT);
-        g.setTextBaseline(VPos.CENTER);
-        g.setFill(Color.web("#12303B"));
-        g.setFont(fit(m.getCommercialName(), FontWeight.BOLD, 30, 250));
-        g.fillText(nz(m.getCommercialName()), 26, 88);
-        g.setFill(Color.web("#4A626B"));
-        g.setFont(fit(m.getDci(), FontWeight.NORMAL, 17, 180));
-        g.fillText(nz(m.getDci()), 26, 120);
-        g.setFill(color.darker());
-        g.setFont(fit(m.getDosage(), FontWeight.BOLD, 17, 175));
-        g.fillText(nz(m.getDosage()), 26, 146);
-        g.setFill(Color.WHITE);
-        g.setFont(fit(m.getForm(), FontWeight.NORMAL, 16, 170));
-        g.fillText(nz(m.getForm()), 26, 197);
-        g.setTextAlign(TextAlignment.RIGHT);
-        g.setFont(font(FontWeight.BOLD, 22));
-        g.fillText(m.getLocationCode(), 276, 197);
-
-        drawForm(g, nz(m.getForm()).toLowerCase(), color);
-
-        SnapshotParameters params = new SnapshotParameters();
-        params.setFill(Color.TRANSPARENT);
-        return canvas.snapshot(params, null);
-    }
-
-    /** Petit pictogramme de la forme, dans un carre de 60 x 50 a droite de la face avant. */
-    private static void drawForm(GraphicsContext g, String form, Color color) {
-        double x = 215;
-        double y = 110;
-        Color light = color.interpolate(Color.WHITE, 0.55);
-        if (form.contains("gelule")) {
-            g.setLineCap(StrokeLineCap.ROUND);
-            g.setLineWidth(22);
-            g.setStroke(light);
-            g.strokeLine(x + 16, y + 34, x + 46, y + 16);
-            g.setStroke(color);
-            g.strokeLine(x + 16, y + 34, x + 28, y + 27);
-            g.setLineWidth(1);
-        } else if (form.contains("injectable")) {
-            g.setFill(light);
-            g.fillRoundRect(x + 18, y + 14, 26, 38, 6, 6);
-            g.setFill(color);
-            g.fillRect(x + 22, y + 2, 18, 12);
-            g.fillRect(x + 18, y + 28, 26, 14);
-        } else if (form.contains("sirop") || form.contains("solution") || form.contains("suspension")) {
-            g.setFill(light);
-            g.fillRoundRect(x + 14, y + 16, 34, 38, 10, 10);
-            g.setFill(color);
-            g.fillRect(x + 23, y + 2, 16, 14);
-            g.fillRect(x + 14, y + 28, 34, 14);
-        } else if (form.contains("creme") || form.contains("gel") || form.contains("pommade") || form.contains("emulsion")) {
-            g.setFill(light);
-            g.fillPolygon(new double[]{x + 10, x + 50, x + 40, x + 20}, new double[]{y + 2, y + 2, y + 42, y + 42}, 4);
-            g.setFill(color);
-            g.fillRect(x + 8, y, 44, 6);
-            g.fillRect(x + 22, y + 42, 16, 10);
-        } else if (form.contains("inhalateur") || form.contains("spray")) {
-            g.setFill(light);
-            g.fillRoundRect(x + 24, y, 20, 28, 5, 5);
-            g.setFill(color);
-            g.fillRoundRect(x + 20, y + 20, 28, 34, 6, 6);
-            g.fillRoundRect(x, y + 38, 34, 16, 5, 5);
-        } else if (form.contains("sachet")) {
-            g.setFill(light);
-            g.fillRect(x + 12, y + 2, 38, 50);
-            g.setFill(color);
-            g.fillRect(x + 12, y + 2, 38, 7);
-            g.fillRect(x + 12, y + 45, 38, 7);
-        } else {
-            g.setFill(light);
-            g.fillOval(x + 6, y + 6, 34, 34);
-            g.setFill(color);
-            g.fillOval(x + 28, y + 20, 32, 32);
-            g.setStroke(Color.WHITE);
-            g.setLineWidth(2.5);
-            g.strokeLine(x + 34, y + 36, x + 54, y + 36);
-            g.setLineWidth(1);
+    /** Carre blanc et sobre : on ne dessine pas de fausse boite, on invite a ajouter la vraie photo. */
+    static Image noPhoto() {
+        if (placeholder == null) {
+            Canvas canvas = new Canvas(W, H);
+            GraphicsContext g = canvas.getGraphicsContext2D();
+            g.setFill(Color.WHITE);
+            g.fillRect(0, 0, W, H);
+            g.setStroke(Color.web("#E2EAE7"));
+            g.setLineWidth(3);
+            g.strokeRect(1.5, 1.5, W - 3, H - 3);
+            // appareil photo
+            g.setStroke(Color.web("#AFC0BA"));
+            g.setLineWidth(8);
+            g.strokeRoundRect(100, 75, 120, 82, 18, 18);
+            g.strokeOval(137, 93, 46, 46);
+            g.strokeLine(132, 62, 188, 62);
+            g.setFill(Color.web("#5C6F80"));
+            g.setTextAlign(TextAlignment.CENTER);
+            g.setTextBaseline(VPos.CENTER);
+            g.setFont(Font.font("Poppins", FontWeight.BOLD, 24));
+            g.fillText("Photo à ajouter", W / 2, 195);
+            placeholder = canvas.snapshot(null, null);
         }
-    }
-
-    private static Font font(FontWeight weight, double size) {
-        return Font.font("Poppins", weight, size);
-    }
-
-    /** Reduit la police jusqu'a ce que le texte tienne dans la largeur. */
-    private static Font fit(String text, FontWeight weight, double size, double width) {
-        Text probe = new Text(nz(text));
-        Font f = font(weight, size);
-        probe.setFont(f);
-        while (size > 8 && probe.getLayoutBounds().getWidth() > width) {
-            size -= 1;
-            f = font(weight, size);
-            probe.setFont(f);
-        }
-        return f;
+        return placeholder;
     }
 
     private static String nz(String s) {
