@@ -293,6 +293,12 @@
     -fx-cursor: hand;
 }
 .login-submit:hover { -fx-background-color: -iddo-green-dark; }
+.login-signup {
+    -fx-background-color: white; -fx-border-color: -iddo-green; -fx-border-width: 1.5;
+    -fx-background-radius: 10; -fx-border-radius: 10; -fx-text-fill: -iddo-green;
+    -fx-font-size: 14px; -fx-font-weight: bold; -fx-padding: 11; -fx-cursor: hand;
+}
+.login-signup:hover { -fx-background-color: #E8F3EE; }
 .login-error {
     -fx-background-color: -iddo-red-soft;
     -fx-background-radius: 8;

@@ -118,6 +118,7 @@ public class AuthService {
         if (!username.trim().matches("[A-Za-z0-9._-]{3,30}")) {
             throw new IllegalArgumentException("Identifiant : 3 à 30 caractères, lettres, chiffres, point, tiret ou souligné, sans espace.");
         }
+        checkNewRole(null, role);
         checkNewPassword(rawPassword);
         if (userDao.findByUsername(username.trim()).isPresent()) {
             throw new IllegalArgumentException("L'identifiant « " + username.trim() + " » est déjà utilisé.");
@@ -138,6 +139,7 @@ public class AuthService {
      * un mot de passe vide laisse l'ancien.
      */
     public void updateUser(User user, String fullName, Role role, boolean active, String newRawPassword) throws SQLException {
+        checkNewRole(user.getRole(), role);
         if (fullName == null || fullName.isBlank()) {
             throw new IllegalArgumentException("Indiquez le nom complet.");
         }
@@ -159,6 +161,13 @@ public class AuthService {
         }
         audit("UPDATE_USER", user, role.getLabel() + (active ? ", actif" : ", desactive")
                 + (newPassword ? ", nouveau mot de passe" : ""));
+    }
+
+    /** Un seul administrateur : celui du premier lancement. Personne d'autre ne le devient ensuite. */
+    static void checkNewRole(Role current, Role wanted) {
+        if (wanted == Role.ADMIN && current != Role.ADMIN) {
+            throw new IllegalArgumentException("Il n'y a qu'un compte administrateur : choisissez un autre rôle.");
+        }
     }
 
     private void audit(String action, User target, String details) throws SQLException {

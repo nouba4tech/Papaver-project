@@ -103,6 +103,25 @@ final class PhotoImport {
         return bytes.toByteArray();
     }
 
+    /** Photo gardee telle quelle (CNI), seulement reduite a 1400 pixels de cote. */
+    static byte[] shrinkToJpeg(File file) throws IOException {
+        BufferedImage src = ImageIO.read(file);
+        if (src == null) {
+            throw new IOException("Ce fichier n'est pas une image lisible.");
+        }
+        double k = Math.min(1.0, 1400.0 / Math.max(src.getWidth(), src.getHeight()));
+        BufferedImage out = new BufferedImage((int) Math.max(1, src.getWidth() * k),
+                (int) Math.max(1, src.getHeight() * k), BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = out.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(src, 0, 0, out.getWidth(), out.getHeight(), java.awt.Color.WHITE, null);
+        g.dispose();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(out, "jpg", bytes);
+        return bytes.toByteArray();
+    }
+
     /** Image copiee dans le presse-papiers : memes nettoyage et format qu'un fichier. */
     static byte[] cleanToJpeg(javafx.scene.image.Image image) throws IOException {
         int w = (int) image.getWidth();

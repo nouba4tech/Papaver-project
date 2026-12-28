@@ -32,6 +32,19 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Recuperation du mot de passe administrateur : e-mail et numero de CNI haches, photo de la CNI
+CREATE TABLE IF NOT EXISTS admin_recovery (
+    user_id BIGINT PRIMARY KEY,
+    email_hash VARCHAR(255) NOT NULL,
+    id_number_hash VARCHAR(255) NOT NULL,
+    id_photo MEDIUMBLOB NOT NULL,
+    last_recovery_photo MEDIUMBLOB NULL,
+    failed_attempts INT NOT NULL DEFAULT 0,
+    locked_until BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_recovery_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS suppliers (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(140) NOT NULL,

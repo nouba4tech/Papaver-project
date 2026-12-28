@@ -2,6 +2,12 @@
 
 Plateforme Desktop de gestion d'officine pharmaceutique (inspirée de l'écosystème Meditect en Afrique), développée en **Java (JavaFX)** avec persistance **MySQL 8+**.
 
+## Comptes et mot de passe oublié
+
+- Au premier lancement, **S'inscrire** crée l'unique compte administrateur (nom, identifiant, mot de passe, e-mail, numéro et photo de la CNI).
+- L'administrateur crée ensuite les autres comptes dans **Paramètres > Equipe & Rôles**. Personne d'autre ne peut devenir administrateur.
+- **Mot de passe oublié ?** (administrateur) : identifiant, e-mail et numéro de CNI doivent correspondre. La photo de la CNI est conservée, elle n'est pas comparée automatiquement. Après 5 erreurs, la récupération est bloquée 15 minutes.
+
 ## Fonctionnalités implémentées
 - **Point de Vente (POS / Comptoir)** :
   - Recherche instantanée par nom commercial, DCI ou code-barres.

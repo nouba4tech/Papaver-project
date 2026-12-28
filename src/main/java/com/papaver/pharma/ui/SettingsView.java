@@ -157,6 +157,12 @@ public class SettingsView {
         addBtn.setDisable(!isAdmin);
         addBtn.setOnAction(e -> showCreateUserDialog());
 
+        Button recoveryBtn = new Button("Mot de passe oublié : mes informations");
+        recoveryBtn.getStyleClass().add("btn-secondary");
+        recoveryBtn.setDisable(!isAdmin);
+        recoveryBtn.setOnAction(e -> AccountForms.completeRecovery(recoveryBtn.getScene().getWindow(),
+                AppSession.getCurrentUser()));
+
         Button editBtn = new Button("Modifier");
         editBtn.getStyleClass().add("btn-secondary");
         editBtn.disableProperty().bind(userTable.getSelectionModel().selectedItemProperty().isNull().or(
@@ -190,7 +196,7 @@ public class SettingsView {
                 : "Seul un administrateur peut gérer les comptes.");
         hint.setWrapText(true);
         hint.setStyle("-fx-text-fill: #5C6F80;");
-        card.getChildren().addAll(new HBox(8, addBtn, editBtn), hint, userTable);
+        card.getChildren().addAll(new HBox(8, addBtn, editBtn, recoveryBtn), hint, userTable);
         return card;
     }
 
@@ -282,6 +288,7 @@ public class SettingsView {
         passF.setPromptText("8 caractères au moins");
         PasswordField againF = new PasswordField();
         ComboBox<Role> roleBox = new ComboBox<>(FXCollections.observableArrayList(Role.values()));
+        roleBox.getItems().remove(Role.ADMIN);
         roleBox.setValue(Role.CAISSIER);
 
         GridPane grid = userGrid();
@@ -309,6 +316,9 @@ public class SettingsView {
         boolean self = AppSession.getCurrentUser().getId() == user.getId();
         TextField nameF = new TextField(user.getFullName());
         ComboBox<Role> roleBox = new ComboBox<>(FXCollections.observableArrayList(Role.values()));
+        if (user.getRole() != Role.ADMIN) {
+            roleBox.getItems().remove(Role.ADMIN);
+        }
         roleBox.setValue(user.getRole());
         roleBox.setDisable(self);
         CheckBox activeBox = new CheckBox("Compte actif (décocher pour bloquer la connexion)");

@@ -4,6 +4,9 @@ import com.papaver.pharma.config.AppSession;
 import com.papaver.pharma.config.DatabaseConfig;
 import com.papaver.pharma.config.LocalDatabase;
 import com.papaver.pharma.model.User;
+import org.slf4j.LoggerFactory;
+import com.papaver.pharma.service.RecoveryService;
+import com.papaver.pharma.model.Role;
 import com.papaver.pharma.service.AuthService;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -47,7 +50,7 @@ public class LoginView {
     private final Circle statusDot = new Circle(4);
     private final Label statusText = new Label("Base de données injoignable");
     private final HBox statusBar = new HBox(8);
-    private final Button firstAdminBtn = new Button("Créer le compte administrateur");
+    private final Button signUpBtn = new Button("S'inscrire");
 
     // Icones Material (trace 24 x 24)
     private static final String LOCK = "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z";
@@ -178,10 +181,20 @@ public class LoginView {
             refreshDbStatus();
             offerFirstAdmin();
         });
-        firstAdminBtn.getStyleClass().add("login-link");
-        firstAdminBtn.setOnAction(e -> offerFirstAdmin());
-        firstAdminBtn.setVisible(false);
-        firstAdminBtn.setManaged(false);
+        signUpBtn.getStyleClass().add("login-signup");
+        signUpBtn.setMaxWidth(Double.MAX_VALUE);
+        signUpBtn.setOnAction(e -> signUp());
+        Button forgotBtn = new Button("Mot de passe oublié ?");
+        forgotBtn.getStyleClass().add("login-link");
+        forgotBtn.setOnAction(e -> {
+            if (AccountForms.forgottenPassword(window(), usernameField.getText())) {
+                showError(null);
+                passwordField.clear();
+                UiUtils.showInfo("Mot de passe", "Votre nouveau mot de passe est enregistré : connectez-vous.");
+            }
+        });
+        HBox forgotRow = new HBox(forgotBtn);
+        forgotRow.setAlignment(Pos.CENTER_RIGHT);
         Button localDbBtn = new Button("Utiliser une base sur ce PC");
         localDbBtn.getStyleClass().add("login-link");
         localDbBtn.setVisible(LocalDatabase.isBundled());
@@ -203,11 +216,13 @@ public class LoginView {
                 fieldLabel("Identifiant"), gap(6), usernameField,
                 gap(16),
                 fieldLabel("Mot de passe"), gap(6), passwordStack,
-                gap(14),
+                gap(4),
+                forgotRow,
                 errorLabel,
                 gap(8),
                 loginBtn,
-                firstAdminBtn,
+                gap(10),
+                signUpBtn,
                 gap(24),
                 statusBar);
         form.setFillWidth(true);
@@ -269,6 +284,7 @@ public class LoginView {
                 return;
             }
             if (userOpt.isPresent()) {
+                offerRecoveryInfo(userOpt.get());
                 onLoginSuccess.accept(userOpt.get());
             } else {
                 showError("Identifiant ou mot de passe incorrect.");
@@ -286,17 +302,49 @@ public class LoginView {
 
     /** Premier lancement : aucun compte en base, on propose de creer l'administrateur. */
     private void offerFirstAdmin() {
-        boolean needed = false;
         try {
-            needed = DatabaseConfig.isDatabaseReachable() && authService.needsFirstAdmin();
-            if (needed && AccountForms.createFirstAdmin(window(), authService)) {
-                needed = false;
+            if (DatabaseConfig.isDatabaseReachable() && authService.needsFirstAdmin()) {
+                createAdminAndLogin();
             }
         } catch (Exception e) {
             showError("Lecture des comptes impossible : " + e.getMessage());
         }
-        firstAdminBtn.setVisible(needed);
-        firstAdminBtn.setManaged(needed);
+    }
+
+    private void signUp() {
+        showError(null);
+        try {
+            if (!DatabaseConfig.isDatabaseReachable()) {
+                showError("Base de données injoignable.");
+            } else if (authService.needsFirstAdmin()) {
+                createAdminAndLogin();
+            } else {
+                UiUtils.showInfo("S'inscrire", "Le compte administrateur de cette pharmacie existe déjà.\n\n"
+                        + "Demandez-lui de créer votre compte dans Paramètres > Equipe & Roles.");
+            }
+        } catch (Exception e) {
+            showError("Lecture des comptes impossible : " + e.getMessage());
+        }
+    }
+
+    private void createAdminAndLogin() {
+        String[] created = AccountForms.createFirstAdmin(window(), authService);
+        if (created != null) {
+            usernameField.setText(created[0]);
+            passwordField.setText(created[1]);
+            attemptLogin();
+        }
+    }
+
+    /** Comptes crees avant la recuperation du mot de passe : on demande les informations. */
+    private void offerRecoveryInfo(User user) {
+        try {
+            if (user.getRole() == Role.ADMIN && !new RecoveryService().isConfigured(user.getId())) {
+                AccountForms.completeRecovery(window(), user);
+            }
+        } catch (Exception e) {
+            LoggerFactory.getLogger(LoginView.class).warn("Informations de recuperation illisibles", e);
+        }
     }
 
     private void useLocalDatabase(Button button) {
