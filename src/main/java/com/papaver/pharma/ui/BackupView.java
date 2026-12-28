@@ -1,6 +1,7 @@
 package com.papaver.pharma.ui;
 
 import com.papaver.pharma.backup.DatabaseBackup;
+import com.papaver.pharma.backup.ProductDatabase;
 import com.papaver.pharma.backup.TableExport;
 import com.papaver.pharma.config.AppSession;
 import com.papaver.pharma.config.DatabaseConfig;
@@ -13,6 +14,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
@@ -63,6 +65,24 @@ final class BackupView {
         Label privacy = new Label("Ces fichiers contiennent des données de patients : gardez-les en lieu sûr.");
         privacy.getStyleClass().add("kpi-label");
 
+        GridPane shared = new GridPane();
+        shared.setHgap(16);
+        shared.setVgap(12);
+        exportRow(shared, 0, "Exporter les produits (.zip)", "btn-secondary", "zip", "Base de produits",
+                "Produits, prix et photos, sans stock. Pour équiper une autre pharmacie.", p -> ProductDatabase.export(p, false));
+        exportRow(shared, 1, "Exporter produits + stock (.zip)", "btn-secondary", "zip", "Base de produits",
+                "Les mêmes, avec les lots, quantités et dates de péremption.", p -> ProductDatabase.export(p, true));
+        Button productsBtn = new Button("Importer des produits (.zip)");
+        productsBtn.setMinWidth(210);
+        productsBtn.setOnAction(e -> chooseAndImportProducts());
+        Label productsHelp = new Label("Ajoute les produits absents, sans rien effacer ni modifier.");
+        productsHelp.setWrapText(true);
+        shared.addRow(2, productsBtn, productsHelp);
+        Label sharedTitle = new Label("Partager la base de produits");
+        sharedTitle.getStyleClass().add("product-card-title");
+        Label sharedHelp = new Label("Ces fichiers ne contiennent ni patients, ni ventes, ni comptes.");
+        sharedHelp.getStyleClass().add("kpi-label");
+
         spinner.setPrefSize(22, 22);
         status.setWrapText(true);
         status.setMinHeight(Region.USE_PREF_SIZE);
@@ -70,11 +90,14 @@ final class BackupView {
         progress.setAlignment(Pos.CENTER_LEFT);
         spinner.setVisible(false);
 
-        content.getChildren().setAll(exportTitle, exports, privacy, importTitle, new VBox(8, importHelp, importBtn));
+        content.getChildren().setAll(sharedTitle, shared, sharedHelp, exportTitle, exports, privacy, importTitle, new VBox(8, importHelp, importBtn));
         VBox card = new VBox(18, content, progress);
         card.setPadding(new Insets(18));
         card.getStyleClass().add("card");
-        return card;
+        ScrollPane scroll = new ScrollPane(card);
+        scroll.getStyleClass().add("plain-scroll");
+        scroll.setFitToWidth(true);
+        return new VBox(scroll);
     }
 
     private interface Export {
@@ -113,6 +136,31 @@ final class BackupView {
             chooser.setInitialDirectory(start);
         }
         return chooser;
+    }
+
+    private void chooseAndImportProducts() {
+        FileChooser chooser = chooser("Base de produits", "zip");
+        chooser.setTitle("Importer des produits");
+        File file = chooser.showOpenDialog(content.getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        boolean stock;
+        try {
+            stock = ProductDatabase.hasStock(file.toPath()) && UiUtils.confirm("Importer le stock",
+                    "Ce fichier contient aussi du stock.\n\nL'ajouter pour les produits qui n'ont encore aucun lot ici ?"
+                            + "\nRépondez Annuler pour n'importer que les produits.");
+        } catch (Exception e) {
+            UiUtils.showError("Fichier illisible", e.getMessage());
+            return;
+        }
+        boolean withStock = stock;
+        run("Import des produits...", () -> {
+            ProductDatabase.Report report = ProductDatabase.importZip(file.toPath(), withStock);
+            audit("IMPORT_PRODUCTS", file.getName());
+            return report;
+        }, r -> status.setText(r.added() + " produit(s) ajouté(s), " + r.alreadyThere() + " déjà présent(s), "
+                + r.lots() + " lot(s) et " + r.photos() + " photo(s) importés. Vérifiez les prix avant de vendre."));
     }
 
     private void chooseAndImport() {

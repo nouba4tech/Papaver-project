@@ -53,6 +53,9 @@ Plateforme Desktop de gestion d'officine pharmaceutique (inspirée de l'écosyst
 
 Ces fichiers contiennent des données de patients : conservez-les en lieu sûr.
 
+## Partager la base de produits
+**Paramètres > Sauvegarde > Partager la base de produits** crée un fichier .zip (produits, prix, photos et, au choix, stock), sans patients, ventes ni comptes. Une autre pharmacie l'importe au lieu de saisir les produits un par un : seuls les produits absents sont ajoutés, et le stock n'est repris que pour un produit sans aucun lot.
+
 ## Comptes
 Au premier lancement, l'application fait créer le compte administrateur ; les autres comptes se créent dans **Paramètres > Equipe & Roles**. Les anciennes installations peuvent encore avoir des comptes d'exemple (`admin` / `admin123`, etc.) : leur mot de passe doit être remplacé à la prochaine connexion.
 
