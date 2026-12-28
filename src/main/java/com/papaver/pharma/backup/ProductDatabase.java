@@ -49,7 +49,30 @@ public final class ProductDatabase {
     public record Report(int added, int alreadyThere, int lots, int photos) {
     }
 
+    /** Import d'un tableur : ce qui a ete ajoute, et les lignes a completer a la main. */
+    public record SheetReport(Report report, int withoutExpiry, int withoutPrice) {
+    }
+
     private ProductDatabase() {
+    }
+
+    /**
+     * Fichier Excel (.xlsx) ou CSV d'une pharmacie. Le stock n'est pris qu'avec une date de peremption :
+     * on n'en invente pas. Les prix du fichier remplacent ceux d'un produit qui n'a encore aucun lot.
+     */
+    public static SheetReport importSpreadsheet(Path file) throws SQLException, IOException {
+        Spreadsheet.Content sheet = Spreadsheet.products(file);
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                Report report = add(conn, sheet.products(), sheet.lots(), Map.of(), true);
+                conn.commit();
+                return new SheetReport(report, sheet.withoutExpiry(), sheet.withoutPrice());
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw new SQLException("Import annulé, rien n'a été modifié : " + e.getMessage(), e);
+            }
+        }
     }
 
     public static void export(Path target, boolean withStock) throws SQLException, IOException {
@@ -108,6 +131,13 @@ public final class ProductDatabase {
         }
     }
 
+    /** Fichier vide a remplir dans Excel, avec une ligne d'exemple. */
+    public static void writeTemplate(Path target) throws IOException {
+        Files.writeString(target, "\uFEFF" + Spreadsheet.TEMPLATE_HEADER + "\r\n"
+                + "Exemple 500 mg;Paracetamol;500 mg;Comprimé;Douleurs et fièvre;;800;1250;24;31/12/2028;LOT-01\r\n",
+                StandardCharsets.UTF_8);
+    }
+
     /** Vrai si le fichier contient aussi du stock. */
     public static boolean hasStock(Path file) throws IOException {
         return read(file).containsKey(STOCK);
@@ -129,7 +159,7 @@ public final class ProductDatabase {
         try (Connection conn = DatabaseConfig.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                Report report = add(conn, products, lots, entries);
+                Report report = add(conn, products, lots, entries, false);
                 conn.commit();
                 return report;
             } catch (SQLException | RuntimeException e) {
@@ -140,10 +170,12 @@ public final class ProductDatabase {
     }
 
     private static Report add(Connection conn, List<Map<String, String>> products,
-                              Map<String, List<Map<String, String>>> lots, Map<String, byte[]> entries) throws SQLException {
+                              Map<String, List<Map<String, String>>> lots, Map<String, byte[]> entries,
+                              boolean updatePrices) throws SQLException {
         Map<String, Long> byBarcode = new HashMap<>();
         Map<String, Long> byName = new HashMap<>();
         Map<String, String> zones = new HashMap<>();
+        Map<String, Long> byNameOnly = new HashMap<>();
         try (Statement st = conn.createStatement()) {
             try (ResultSet rs = st.executeQuery("SELECT id, barcode, commercial_name, dosage FROM medications")) {
                 while (rs.next()) {
@@ -151,6 +183,7 @@ public final class ProductDatabase {
                         byBarcode.put(rs.getString(2), rs.getLong(1));
                     }
                     byName.put(key(rs.getString(3), rs.getString(4)), rs.getLong(1));
+                    byNameOnly.put(key(rs.getString(3), null), rs.getLong(1));
                 }
             }
             try (ResultSet rs = st.executeQuery("SELECT code, name FROM storage_zones")) {
@@ -175,6 +208,9 @@ public final class ProductDatabase {
             if (id == null) {
                 id = byName.get(key(name, p.get("dosage")));
             }
+            if (id == null && p.getOrDefault("dosage", "").isBlank()) {
+                id = byNameOnly.get(key(name, null));
+            }
             if (id == null) {
                 try (PreparedStatement ps = conn.prepareStatement(insert, Statement.RETURN_GENERATED_KEYS)) {
                     for (int i = 0; i < COLUMNS.length; i++) {
@@ -198,9 +234,13 @@ public final class ProductDatabase {
                     byBarcode.put(barcode, id);
                 }
                 byName.put(key(name, p.get("dosage")), id);
+                byNameOnly.put(key(name, null), id);
                 added++;
             } else {
                 existing++;
+                if (updatePrices) {
+                    setPrices(conn, id, p);
+                }
             }
             byte[] photo = entries.get(PHOTOS + p.get("ref") + ".jpg");
             if (photo != null) {
@@ -217,6 +257,21 @@ public final class ProductDatabase {
             }
         }
         return new Report(added, existing, lotCount, photos);
+    }
+
+    private static void setPrices(Connection conn, long id, Map<String, String> p) throws SQLException {
+        for (String column : new String[]{"selling_price_base", "purchase_price_base"}) {
+            String value = p.getOrDefault(column, "");
+            if (value.isEmpty() || new BigDecimal(value).signum() <= 0) {
+                continue;
+            }
+            try (PreparedStatement ps = conn.prepareStatement("UPDATE medications SET " + column + " = ? WHERE id = ? "
+                    + "AND NOT EXISTS (SELECT 1 FROM stock_batches b WHERE b.medication_id = medications.id)")) {
+                ps.setBigDecimal(1, new BigDecimal(value));
+                ps.setLong(2, id);
+                ps.executeUpdate();
+            }
+        }
     }
 
     /** Stock seulement pour un produit sans aucun lot, et avec le meme nombre d'unites par boite. */

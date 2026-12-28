@@ -79,7 +79,6 @@ public class LoginView {
         refreshDbStatus();
         Platform.runLater(() -> {
             usernameField.requestFocus();
-            offerFirstAdmin();
         });
         return root;
     }
@@ -179,10 +178,8 @@ public class LoginView {
         dbConfigBtn.setOnAction(e -> {
             UiUtils.showDbConfigDialog();
             refreshDbStatus();
-            offerFirstAdmin();
         });
-        signUpBtn.getStyleClass().add("login-signup");
-        signUpBtn.setMaxWidth(Double.MAX_VALUE);
+        signUpBtn.getStyleClass().add("login-link");
         signUpBtn.setOnAction(e -> signUp());
         Button forgotBtn = new Button("Mot de passe oublié ?");
         forgotBtn.getStyleClass().add("login-link");
@@ -193,6 +190,10 @@ public class LoginView {
                 UiUtils.showInfo("Mot de passe", "Votre nouveau mot de passe est enregistré : connectez-vous.");
             }
         });
+        Label newHere = new Label("Nouveau ?");
+        newHere.getStyleClass().add("login-subtitle");
+        HBox signUpRow = new HBox(4, newHere, signUpBtn);
+        signUpRow.setAlignment(Pos.CENTER);
         HBox forgotRow = new HBox(forgotBtn);
         forgotRow.setAlignment(Pos.CENTER_RIGHT);
         Button localDbBtn = new Button("Utiliser une base sur ce PC");
@@ -222,7 +223,7 @@ public class LoginView {
                 gap(8),
                 loginBtn,
                 gap(10),
-                signUpBtn,
+                signUpRow,
                 gap(24),
                 statusBar);
         form.setFillWidth(true);
@@ -276,6 +277,10 @@ public class LoginView {
             return;
         }
         try {
+            if (DatabaseConfig.isDatabaseReachable() && authService.needsFirstAdmin()) {
+                showError("Aucun compte pour l'instant : cliquez sur « S'inscrire ».");
+                return;
+            }
             Optional<User> userOpt = authService.authenticate(usernameField.getText(), passwordField.getText());
             if (userOpt.isPresent() && AuthService.isExamplePassword(passwordField.getText())
                     && !AccountForms.replaceExamplePassword(window(), authService, userOpt.get())) {
@@ -298,17 +303,6 @@ public class LoginView {
 
     private Window window() {
         return usernameField.getScene() != null ? usernameField.getScene().getWindow() : null;
-    }
-
-    /** Premier lancement : aucun compte en base, on propose de creer l'administrateur. */
-    private void offerFirstAdmin() {
-        try {
-            if (DatabaseConfig.isDatabaseReachable() && authService.needsFirstAdmin()) {
-                createAdminAndLogin();
-            }
-        } catch (Exception e) {
-            showError("Lecture des comptes impossible : " + e.getMessage());
-        }
     }
 
     private void signUp() {
@@ -368,8 +362,7 @@ public class LoginView {
                 statusText.setText("Base de données injoignable");
                 showError(result);
                 refreshDbStatus();
-                offerFirstAdmin();
-            });
+                });
         }, "papaver-base-locale");
         t.start();
     }

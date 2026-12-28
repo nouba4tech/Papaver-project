@@ -1,5 +1,6 @@
 package com.papaver.pharma.config;
 
+import com.papaver.pharma.service.StarterCatalog;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.slf4j.Logger;
@@ -189,7 +190,28 @@ public final class DatabaseConfig {
         try (Connection conn = getDataSource().getConnection()) {
             executeSqlScript(conn, "/db/schema.sql");
             applyColumnMigrations(conn);
+            boolean newDatabase = isEmpty(conn, "pharmacy_settings");
             executeSqlScript(conn, "/db/seed.sql");
+            renameOldDefaults(conn);
+            if (newDatabase) {
+                // base neuve : on peut travailler tout de suite, les 100 produits sont deja la (sans stock)
+                StarterCatalog.install();
+            }
+        }
+    }
+
+    private static boolean isEmpty(Connection conn, String table) throws SQLException {
+        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("SELECT 1 FROM " + table + " LIMIT 1")) {
+            return !rs.next();
+        }
+    }
+
+    /** L'application a change de nom : on remplace les valeurs d'origine, pas celles saisies par l'officine. */
+    private static void renameOldDefaults(Connection conn) throws SQLException {
+        try (Statement st = conn.createStatement()) {
+            st.executeUpdate("UPDATE pharmacy_settings SET pharmacy_name = 'IddoPharm' "
+                    + "WHERE pharmacy_name = 'PHARMACIE PAPAVER - Dr NGUEYANOUBA K. IDDO'");
+            st.executeUpdate("UPDATE pharmacy_settings SET tax_id = '' WHERE tax_id = 'Pharmacie Papaver'");
         }
     }
 

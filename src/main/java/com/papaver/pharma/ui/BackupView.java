@@ -78,6 +78,15 @@ final class BackupView {
         Label productsHelp = new Label("Ajoute les produits absents, sans rien effacer ni modifier.");
         productsHelp.setWrapText(true);
         shared.addRow(2, productsBtn, productsHelp);
+        Button sheetBtn = new Button("Importer Excel ou CSV");
+        sheetBtn.getStyleClass().add("btn-primary");
+        sheetBtn.setMinWidth(210);
+        sheetBtn.setOnAction(e -> chooseAndImportSheet());
+        Label sheetHelp = new Label("Votre propre liste de produits (.xlsx ou .csv), avec prix, quantités et péremptions.");
+        sheetHelp.setWrapText(true);
+        shared.addRow(3, sheetBtn, sheetHelp);
+        exportRow(shared, 4, "Modèle Excel à remplir", "btn-secondary", "csv", "Fichier CSV",
+                "Un fichier vide avec les bons titres de colonnes, à ouvrir dans Excel.", ProductDatabase::writeTemplate);
         Label sharedTitle = new Label("Partager la base de produits");
         sharedTitle.getStyleClass().add("product-card-title");
         Label sharedHelp = new Label("Ces fichiers ne contiennent ni patients, ni ventes, ni comptes.");
@@ -161,6 +170,24 @@ final class BackupView {
             return report;
         }, r -> status.setText(r.added() + " produit(s) ajouté(s), " + r.alreadyThere() + " déjà présent(s), "
                 + r.lots() + " lot(s) et " + r.photos() + " photo(s) importés. Vérifiez les prix avant de vendre."));
+    }
+
+    private void chooseAndImportSheet() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Importer une liste de produits");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel ou CSV", "*.xlsx", "*.csv"));
+        File file = chooser.showOpenDialog(content.getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        run("Import des produits...", () -> {
+            ProductDatabase.SheetReport result = ProductDatabase.importSpreadsheet(file.toPath());
+            audit("IMPORT_PRODUCTS", file.getName());
+            return result;
+        }, r -> UiUtils.showInfo("Import terminé", r.report().added() + " produit(s) ajouté(s), "
+                + r.report().alreadyThere() + " déjà présent(s), " + r.report().lots() + " lot(s) de stock.\n\n"
+                + (r.withoutExpiry() > 0 ? r.withoutExpiry() + " quantité(s) ignorée(s) : date de péremption absente ou illisible.\n" : "")
+                + (r.withoutPrice() > 0 ? r.withoutPrice() + " ligne(s) sans prix de vente : à compléter dans Stocks.\n" : "")));
     }
 
     private void chooseAndImport() {

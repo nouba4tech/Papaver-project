@@ -8,6 +8,11 @@ Plateforme Desktop de gestion d'officine pharmaceutique (inspirée de l'écosyst
 - L'administrateur crée ensuite les autres comptes dans **Paramètres > Equipe & Rôles**. Personne d'autre ne peut devenir administrateur.
 - **Mot de passe oublié ?** (administrateur) : identifiant, e-mail et numéro de CNI doivent correspondre. La photo de la CNI est conservée, elle n'est pas comparée automatiquement. Après 5 erreurs, la récupération est bloquée 15 minutes.
 
+## Base prête et import Excel
+
+- Sur un poste neuf, la base se crée toute seule avec 100 produits courants, sans stock. Les prix sont indicatifs.
+- **Paramètres > Sauvegarde > Importer Excel ou CSV** : colonnes Nom (obligatoire), DCI, Dosage, Forme, Catégorie, Code-barres, Prix achat, Prix vente, Quantité, Péremption, Lot. Une quantité sans date de péremption n'est pas importée. Un modèle à remplir est proposé.
+
 ## Fonctionnalités implémentées
 - **Point de Vente (POS / Comptoir)** :
   - Recherche instantanée par nom commercial, DCI ou code-barres.
